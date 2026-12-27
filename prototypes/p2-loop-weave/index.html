@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Loop Weave — IdlePlay</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
   <style>
     :root {
       --bg: #F5F3EE;
@@ -173,17 +174,26 @@
       opacity: 0.7;
     }
 
-    /* ---- Main Canvas Stage ---- */
-    main.stage-wrap {
+    /* ---- Main Workspace (Side-by-side on desktop) ---- */
+    .workspace {
       flex: 1;
       width: 100%;
       max-width: 980px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      min-height: 0;
+    }
+
+    main.stage-wrap {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       position: relative;
-      min-height: 360px;
     }
 
     .canvas-frame {
@@ -226,12 +236,13 @@
       transition: opacity 300ms ease;
     }
 
-    /* Non-blocking return pill */
+    /* Non-blocking return pill — positioned cleanly near top so it never covers upgrades */
     .return-pill {
       position: fixed;
-      bottom: 62px;
+      top: 72px;
+      bottom: auto;
       left: 50%;
-      transform: translateX(-50%) translateY(12px);
+      transform: translateX(-50%) translateY(-10px);
       background: var(--ink);
       color: #F5F3EE;
       font-size: 12.5px;
@@ -241,7 +252,7 @@
       box-shadow: 0 8px 24px rgba(42, 41, 39, 0.18);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 260ms ease, transform 260ms ease;
+      transition: opacity 240ms ease, transform 240ms ease;
       white-space: nowrap;
       z-index: 40;
       font-variant-numeric: tabular-nums;
@@ -253,12 +264,39 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* ---- Sleek Upgrade Dock ---- */
+    /* ---- Sleek Side Upgrade Dock ---- */
+    aside.upgrade-dock {
+      width: 276px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 3px;
+    }
+
+    .dock-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    .dock-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
     section.upgrades {
       width: 100%;
-      max-width: 980px;
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      display: flex;
+      flex-direction: column;
       gap: 8px;
     }
 
@@ -268,7 +306,7 @@
       justify-content: space-between;
       gap: 6px;
       text-align: left;
-      padding: 10px 11px;
+      padding: 10px 12px;
       border-radius: 12px;
       border: 1px solid var(--line);
       background: var(--surface);
@@ -276,27 +314,29 @@
       cursor: pointer;
       transition: transform 140ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
       font-family: inherit;
+      box-shadow: var(--shadow-sm);
     }
 
     .up-card:disabled {
       cursor: default;
-      opacity: 0.62;
+      opacity: 0.68;
+      box-shadow: none;
     }
 
     .up-card.affordable {
       background: #FFFFFF;
-      border-color: rgba(107, 144, 128, 0.55);
-      box-shadow: 0 4px 14px rgba(107, 144, 128, 0.12);
+      border-color: rgba(42, 41, 39, 0.28);
+      box-shadow: 0 4px 14px rgba(42, 41, 39, 0.07);
     }
 
     .up-card.affordable:hover {
-      transform: translateY(-2px);
-      border-color: var(--sage);
-      box-shadow: 0 6px 18px rgba(107, 144, 128, 0.18);
+      transform: translateY(-1px);
+      border-color: var(--ink);
+      box-shadow: 0 7px 18px rgba(42, 41, 39, 0.11);
     }
 
     .up-card.affordable:active {
-      transform: translateY(0);
+      transform: translateY(0) scale(0.99);
     }
 
     .up-top {
@@ -306,8 +346,22 @@
       gap: 6px;
     }
 
+    .up-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .up-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
     .up-name {
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
       letter-spacing: -0.01em;
       color: var(--ink);
@@ -321,42 +375,59 @@
       font-weight: 600;
       color: var(--muted);
       background: rgba(42, 41, 39, 0.05);
-      padding: 1px 6px;
+      padding: 1px 7px;
       border-radius: 999px;
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
     }
 
     .up-effect {
-      font-size: 10.5px;
+      font-size: 11px;
       line-height: 1.3;
       color: var(--muted);
-      min-height: 27px;
+    }
+
+    .up-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .up-track {
+      flex: 1 1 auto;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(42, 41, 39, 0.08);
+      overflow: hidden;
+    }
+
+    .up-fill {
+      height: 100%;
+      border-radius: 999px;
+      width: 0%;
+      transition: width 220ms ease;
     }
 
     .up-cost {
       display: inline-flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       font-size: 11.5px;
       font-weight: 600;
-      padding: 4px 8px;
-      border-radius: 7px;
-      background: rgba(42, 41, 39, 0.045);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(42, 41, 39, 0.06);
       color: var(--ink-soft);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      transition: background 140ms ease, color 140ms ease;
     }
 
     .up-card.affordable .up-cost {
-      background: rgba(107, 144, 128, 0.14);
-      color: #355849;
-    }
-
-    .up-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      flex-shrink: 0;
+      background: var(--ink);
+      color: var(--surface);
     }
 
     /* ---- Bottom Time-Warp Bar ---- */
@@ -419,8 +490,17 @@
       font-variant-numeric: tabular-nums;
     }
 
-    @media (max-width: 820px) {
+    @media (max-width: 920px) {
+      .workspace {
+        flex-direction: column;
+        gap: 14px;
+      }
+      aside.upgrade-dock {
+        width: 100%;
+        max-width: 560px;
+      }
       section.upgrades {
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       section.upgrades .up-card:last-child {
@@ -495,14 +575,22 @@
     </div>
   </header>
 
-  <main class="stage-wrap">
-    <div class="canvas-frame" id="canvas-frame">
-      <canvas id="board" width="520" height="520" aria-label="Loop Weave grid"></canvas>
-    </div>
-    <div class="micro-hint" id="micro-hint">Trace matching adjacent shapes · close a 4+ loop for a full-board wave</div>
-  </main>
+  <div class="workspace">
+    <main class="stage-wrap">
+      <div class="canvas-frame" id="canvas-frame">
+        <canvas id="board" width="520" height="520" aria-label="Loop Weave grid"></canvas>
+      </div>
+      <div class="micro-hint" id="micro-hint">Trace matching adjacent shapes · close a 4+ loop for a full-board wave</div>
+    </main>
 
-  <section class="upgrades" id="upgrades" aria-label="Upgrades"></section>
+    <aside class="upgrade-dock" aria-label="Upgrades">
+      <div class="dock-header">
+        <span class="dock-title">Upgrades</span>
+        <span class="dock-sub">Click when dark to buy</span>
+      </div>
+      <section class="upgrades" id="upgrades" aria-label="Upgrade buttons"></section>
+    </aside>
+  </div>
 
   <footer class="warp-bar" aria-label="Playtest time-warp controls">
     <div class="warp-buttons">
@@ -728,9 +816,10 @@
     function layoutCanvas() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const reservedVertical = vw < 820 ? 310 : 240;
-      const maxByHeight = Math.max(290, vh - reservedVertical);
-      const maxByWidth = Math.max(290, Math.min(600, vw - 44));
+      const stacked = vw <= 920;
+      const reservedVertical = stacked ? 340 : 190;
+      const maxByHeight = Math.max(280, vh - reservedVertical);
+      const maxByWidth = stacked ? Math.min(520, vw - 36) : Math.min(540, vw - 350);
       viewSize = Math.floor(Math.min(maxByHeight, maxByWidth));
       dpr = Math.min(2, window.devicePixelRatio || 1);
 
@@ -1198,7 +1287,7 @@
           vis.tierFlash = 1.0;
         }
         spawnBurstParticles(ec.x, ec.y, '#D4A359', res.isLoop ? 12 : 8);
-        spawnPopup(ec.x, ec.y + 18, `T${el.newTier}`, '#2A2927', 0.88);
+        spawnPopup(ec.x, ec.y - cellSize * 0.42, `T${el.newTier}`, '#2A2927', 0.92);
       }
 
       // Spring drop setup for shifted & spawned tiles
@@ -1247,31 +1336,28 @@
       mMeta.textContent = `${engine.gridSize}\u00d7${engine.gridSize} · Peak T${engine.maxTierSeen} · ${engine.loopsClosed} loop${engine.loopsClosed === 1 ? '' : 's'}`;
     }
 
-    let lastUpgradeSig = '';
-    function renderUpgrades() {
-      const ups = engine.getUpgrades();
-      const sig = ups.map((u) => `${u.id}:${u.level}:${u.affordable ? 1 : 0}:${u.cost}`).join('|');
-      if (sig === lastUpgradeSig) return;
-      lastUpgradeSig = sig;
-
+    const upgradeRefs = new Map();
+    function initUpgradeDock() {
       upgradesEl.innerHTML = '';
-      for (const u of ups) {
+      upgradeRefs.clear();
+      for (const u of engine.getUpgrades()) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'up-card' + (u.affordable ? ' affordable' : '');
-        btn.disabled = !u.affordable;
+        btn.className = 'up-card';
         btn.dataset.upgrade = u.id;
         const accent = UPGRADE_ACCENTS[u.id] || '#6B9080';
-        const maxed = u.level >= u.maxLevel;
         btn.innerHTML = `
           <div class="up-top">
-            <span class="up-name">${u.name}</span>
-            <span class="up-lvl">L${u.level}/${u.maxLevel}</span>
+            <span class="up-title-wrap">
+              <span class="up-dot" style="background:${accent}"></span>
+              <span class="up-name">${u.name}</span>
+            </span>
+            <span class="up-lvl" data-role="lvl"></span>
           </div>
-          <div class="up-effect">${u.effectText}</div>
-          <div class="up-cost">
-            <span class="up-dot" style="background:${accent}"></span>
-            <span>${maxed ? 'Max' : fmtInt(u.cost) + ' Flow'}</span>
+          <div class="up-effect" data-role="effect"></div>
+          <div class="up-bottom">
+            <div class="up-track"><div class="up-fill" data-role="fill" style="background:${accent}"></div></div>
+            <span class="up-cost" data-role="cost"></span>
           </div>
         `;
         btn.addEventListener('click', () => {
@@ -1296,14 +1382,39 @@
           } else {
             spawnRipple(viewSize / 2, viewSize / 2, accent, viewSize * 0.45, 0.55, 2.0);
           }
-          lastUpgradeSig = '';
           updateHUD();
           renderUpgrades();
           saveNow();
         });
         upgradesEl.appendChild(btn);
+        upgradeRefs.set(u.id, {
+          btn,
+          lvl: btn.querySelector('[data-role="lvl"]'),
+          effect: btn.querySelector('[data-role="effect"]'),
+          fill: btn.querySelector('[data-role="fill"]'),
+          cost: btn.querySelector('[data-role="cost"]'),
+        });
       }
     }
+
+    function renderUpgrades() {
+      const ups = engine.getUpgrades();
+      if (upgradeRefs.size !== ups.length) initUpgradeDock();
+      for (const u of ups) {
+        const ref = upgradeRefs.get(u.id);
+        if (!ref) continue;
+        const maxed = u.level >= u.maxLevel;
+        ref.btn.disabled = maxed || !u.affordable;
+        ref.btn.classList.toggle('affordable', u.affordable);
+        ref.lvl.textContent = maxed ? 'Max' : `L${u.level}/${u.maxLevel}`;
+        ref.effect.textContent = u.effectText;
+        const pct = maxed ? 100 : Math.max(0, Math.min(100, (engine.flow / Math.max(1, u.cost)) * 100));
+        ref.fill.style.width = `${pct.toFixed(1)}%`;
+        ref.cost.textContent = maxed ? 'Maxed' : u.affordable ? `Buy · ${fmtInt(u.cost)}` : `${fmtInt(u.cost)} Flow`;
+      }
+    }
+
+    let lastUpgradeSig = '';
 
     // ---- Audio Toggle ----
     const btnMute = document.getElementById('btn-mute');
