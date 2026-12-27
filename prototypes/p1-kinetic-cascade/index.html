@@ -1,0 +1,1630 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Kinetic Cascade — IdlePlay</title>
+  <style>
+    :root {
+      --bg: #F5F3EE;
+      --surface: #FAF9F6;
+      --well: #EFECE5;
+      --ink: #2A2927;
+      --ink-soft: #4E4B45;
+      --muted: #8C887F;
+      --line: rgba(42, 41, 39, 0.10);
+      --line-strong: rgba(42, 41, 39, 0.20);
+      --sage: #6B9080;
+      --terracotta: #C97B63;
+      --ochre: #D4A359;
+      --slate: #5B7C99;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* ---------- Top Header Strip ---------- */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(250, 249, 246, 0.72);
+      backdrop-filter: blur(8px);
+      position: relative;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      transition: color 150ms ease, border-color 150ms ease;
+      white-space: nowrap;
+    }
+
+    .back-link:hover {
+      color: var(--ink);
+      border-color: var(--line-strong);
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+
+    .title-wrap .tag {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .metrics {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .metric-val.flow-val {
+      font-size: 17px;
+      letter-spacing: -0.015em;
+    }
+
+    .res-bar {
+      width: 44px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(42, 41, 39, 0.10);
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    .res-bar-fill {
+      height: 100%;
+      width: 20%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--sage), var(--ochre), var(--terracotta));
+      transition: width 180ms ease;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--line-strong);
+      color: var(--ink);
+    }
+
+    .icon-btn.muted {
+      color: var(--muted);
+      opacity: 0.72;
+    }
+
+    /* ---------- Main Workspace ---------- */
+    .workspace {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 16px 20px 12px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      min-height: 0;
+    }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      justify-content: center;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      aspect-ratio: 560 / 680;
+      max-height: calc(100dvh - 178px);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow:
+        0 1px 2px rgba(42, 41, 39, 0.04),
+        0 14px 36px rgba(42, 41, 39, 0.06);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+
+    canvas#board {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Floating non-blocking return pill */
+    .toast-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translate(-50%, -14px);
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(42, 41, 39, 0.92);
+      color: #FAF9F6;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: 0 8px 22px rgba(42, 41, 39, 0.18);
+      transition: opacity 280ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 5;
+      max-width: calc(100% - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast-pill.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Subtle drop type pills under canvas */
+    .drop-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .drop-pill {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-soft);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease, transform 120ms ease;
+    }
+
+    .drop-pill:hover {
+      border-color: var(--line-strong);
+      color: var(--ink);
+    }
+
+    .drop-pill.active {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    .drop-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .drop-pill .count {
+      opacity: 0.72;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .drop-pill.active .count {
+      opacity: 0.85;
+    }
+
+    .drop-pill.empty {
+      opacity: 0.55;
+    }
+
+    .hint-line {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* ---------- Upgrade Dock ---------- */
+    .dock {
+      width: 268px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
+    .dock-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .dock-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .upgrade-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .upg-btn {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 11px 13px;
+      display: grid;
+      grid-template-columns: 12px 1fr auto;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      color: var(--ink);
+      transition: transform 130ms ease, border-color 150ms ease, box-shadow 150ms ease, background 150ms ease, opacity 150ms ease;
+      box-shadow: 0 1px 2px rgba(42, 41, 39, 0.03);
+    }
+
+    .upg-btn:disabled {
+      opacity: 0.62;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .upg-btn.affordable {
+      border-color: rgba(42, 41, 39, 0.24);
+      box-shadow: 0 3px 10px rgba(42, 41, 39, 0.05);
+    }
+
+    .upg-btn.affordable:hover {
+      transform: translateY(-1px);
+      border-color: var(--ink);
+      box-shadow: 0 6px 16px rgba(42, 41, 39, 0.08);
+    }
+
+    .upg-btn.affordable:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    .upg-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      position: relative;
+    }
+
+    .upg-btn.affordable .upg-dot::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      opacity: 0.35;
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% { transform: scale(0.88); opacity: 0.22; }
+      50% { transform: scale(1.18); opacity: 0.55; }
+    }
+
+    .upg-mid {
+      min-width: 0;
+    }
+
+    .upg-name-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .upg-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .upg-lvl {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .upg-effect {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .upg-cost {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--well);
+      color: var(--ink-soft);
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .upg-btn.affordable .upg-cost {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    .legend-card {
+      margin-top: 4px;
+      padding: 10px 12px;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(250, 249, 246, 0.55);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .legend-swatches {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sw {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sw i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* ---------- Bottom Time-Warp Bar ---------- */
+    .warp-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 16px 12px;
+      border-top: 1px solid var(--line);
+      background: rgba(250, 249, 246, 0.65);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .warp-label {
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .warp-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-soft);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 100ms ease;
+    }
+
+    .warp-btn:hover {
+      border-color: var(--line-strong);
+      color: var(--ink);
+      background: #FFFFFF;
+    }
+
+    .warp-btn:active {
+      transform: scale(0.97);
+    }
+
+    .warp-btn.reset-btn {
+      color: var(--terracotta);
+      border-color: rgba(201, 123, 99, 0.28);
+      margin-left: 6px;
+    }
+
+    .warp-btn.reset-btn:hover {
+      border-color: var(--terracotta);
+      background: rgba(201, 123, 99, 0.08);
+    }
+
+    /* ---------- Responsive Narrow Screens ---------- */
+    @media (max-width: 900px) {
+      .topbar {
+        padding: 8px 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .title-wrap .tag {
+        display: none;
+      }
+
+      .metrics {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 6px;
+        border-top: 1px solid var(--line);
+      }
+
+      .metric-val {
+        font-size: 13.5px;
+      }
+
+      .metric-val.flow-val {
+        font-size: 15px;
+      }
+
+      .workspace {
+        flex-direction: column;
+        padding: 12px 12px 10px;
+        gap: 14px;
+      }
+
+      .canvas-frame {
+        max-height: 60dvh;
+      }
+
+      .dock {
+        width: 100%;
+        max-width: 560px;
+      }
+
+      .upgrade-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+        gap: 7px;
+      }
+
+      .upg-btn {
+        grid-template-columns: 8px 1fr;
+        grid-template-rows: auto auto;
+        gap: 4px 8px;
+        padding: 9px 10px;
+      }
+
+      .upg-cost {
+        grid-column: 1 / -1;
+        justify-self: start;
+        font-size: 11px;
+        padding: 2px 8px;
+        margin-top: 2px;
+      }
+
+      .legend-card {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="back-link" href="../" title="Back to Prototype Lab">&larr; Lab</a>
+      <div class="title-wrap">
+        <h1>Kinetic Cascade</h1>
+        <span class="tag">01 / Peg Drop</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-label="Metrics">
+      <div class="metric">
+        <span class="metric-label">Flow</span>
+        <span class="metric-val flow-val" id="m-flow">0</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Flow / hr</span>
+        <span class="metric-val" id="m-fph">0</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Resonance</span>
+        <span class="metric-val">
+          <span id="m-res">1.25x</span>
+          <span class="res-bar" aria-hidden="true"><span class="res-bar-fill" id="m-res-bar"></span></span>
+        </span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Reservoir</span>
+        <span class="metric-val" id="m-fuel">20 / 110</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Nodes</span>
+        <span class="metric-val" id="m-ripe">0%</span>
+      </div>
+    </div>
+
+    <button class="icon-btn" id="btn-audio" type="button" title="Toggle sound" aria-label="Toggle sound">
+      <svg id="icon-sound-on" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <svg id="icon-sound-off" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+    </button>
+  </header>
+
+  <main class="workspace">
+    <section class="stage-col" aria-label="Playfield">
+      <div class="canvas-frame" id="canvas-frame">
+        <canvas id="board" width="560" height="680"></canvas>
+        <div class="toast-pill" id="toast-pill" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="drop-bar" role="group" aria-label="Drop selection">
+        <button class="drop-pill active" type="button" data-drop="auto">
+          <span class="dot" style="background: linear-gradient(135deg, #2A2927 45%, #D4A359 45%, #D4A359 72%, #5B7C99 72%)"></span>
+          Auto
+        </button>
+        <button class="drop-pill" type="button" data-drop="standard">
+          <span class="dot" style="background:#2A2927"></span>
+          Drop <span class="count" id="c-std">20</span>
+        </button>
+        <button class="drop-pill" type="button" data-drop="heavy">
+          <span class="dot" style="background:#D4A359"></span>
+          Heavy <span class="count" id="c-heavy">2</span>
+        </button>
+        <button class="drop-pill" type="button" data-drop="prism">
+          <span class="dot" style="background:#5B7C99"></span>
+          Prism <span class="count" id="c-prism">1</span>
+        </button>
+      </div>
+      <div class="hint-line">Move to aim &middot; Click or hold to release &middot; Echo drops flow softly at 0 Reservoir</div>
+    </section>
+
+    <aside class="dock" aria-label="Upgrades">
+      <div class="dock-header">
+        <span class="dock-title">Upgrades</span>
+        <span class="dock-sub" id="dock-nodes">38 pegs</span>
+      </div>
+      <div class="upgrade-list" id="upgrade-list"></div>
+      <div class="legend-card">
+        <div class="legend-row">
+          <span>Node growth</span>
+          <span>Circle &rarr; Ring &rarr; Diamond &rarr; Star</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-swatches">
+            <span class="sw"><i style="background:#6B9080"></i>Bloom</span>
+            <span class="sw"><i style="background:#C97B63"></i>Double-Bloom</span>
+            <span class="sw"><i style="background:#D4A359"></i>Heavy</span>
+            <span class="sw"><i style="background:#5B7C99"></i>Prism</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="warp-bar" aria-label="Time warp controls">
+    <span class="warp-label">Time-Warp</span>
+    <button class="warp-btn" type="button" data-warp="900">+15m</button>
+    <button class="warp-btn" type="button" data-warp="3600">+1h</button>
+    <button class="warp-btn" type="button" data-warp="14400">+4h</button>
+    <button class="warp-btn" type="button" data-warp="28800">+8h</button>
+    <button class="warp-btn reset-btn" type="button" id="btn-reset">Reset</button>
+  </footer>
+
+  <script type="module">
+    import {
+      GameEngine,
+      WORLD_W,
+      WORLD_H,
+      RAIL_Y,
+      MIN_DROP_X,
+      MAX_DROP_X,
+      WALL_LEFT,
+      WALL_RIGHT,
+      BASIN_TOP_Y,
+      BASIN_BOTTOM_Y,
+      BASIN_COUNT,
+      TRAY_Y,
+      formatNumber,
+    } from './sim.js';
+
+    const SAVE_KEY = 'idleplay_p1';
+    const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+
+    // ---------- Procedural Web Audio ----------
+    const audio = {
+      ctx: null,
+      muted: false,
+      master: null,
+      lastHitAt: 0,
+      unlock() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.muted ? 0 : 0.22;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 2600;
+          this.master.connect(filter);
+          filter.connect(this.ctx.destination);
+        } catch {
+          // Graceful no-op in restricted audio environments
+        }
+      },
+      setMuted(m) {
+        this.muted = m;
+        if (this.master && this.ctx) {
+          this.master.gain.setTargetAtTime(m ? 0 : 0.22, this.ctx.currentTime, 0.04);
+        }
+      },
+      tone(freq, dur = 0.28, gain = 0.14, type = 'sine', delay = 0) {
+        if (this.muted || !this.ctx || !this.master || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const env = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(gain, now + 0.012);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(env);
+        env.connect(this.master);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      playHit(combo = 0, heavy = false) {
+        if (!this.ctx || this.muted) return;
+        const nowMs = performance.now();
+        if (nowMs - this.lastHitAt < 42) return;
+        this.lastHitAt = nowMs;
+        const idx = Math.min(combo % PENTATONIC.length, PENTATONIC.length - 1);
+        const freq = heavy ? PENTATONIC[idx % 5] * 0.5 : PENTATONIC[idx];
+        this.tone(freq, heavy ? 0.36 : 0.22, heavy ? 0.18 : 0.085, heavy ? 'triangle' : 'sine');
+      },
+      playBloom(overripe = false, combo = 0) {
+        const base = Math.min(combo % 5, 4);
+        const f1 = PENTATONIC[base];
+        const f2 = PENTATONIC[Math.min(base + 2, PENTATONIC.length - 1)];
+        const f3 = PENTATONIC[Math.min(base + 4, PENTATONIC.length - 1)];
+        if (overripe) {
+          this.tone(f1, 0.58, 0.14, 'triangle', 0);
+          this.tone(f2, 0.62, 0.11, 'sine', 0.045);
+          this.tone(f3, 0.72, 0.10, 'sine', 0.09);
+        } else {
+          this.tone(f2, 0.36, 0.11, 'sine', 0);
+          this.tone(f3, 0.42, 0.08, 'triangle', 0.035);
+        }
+      },
+      playSplit() {
+        this.tone(392.0, 0.52, 0.12, 'triangle', 0);
+        this.tone(523.25, 0.56, 0.10, 'sine', 0.04);
+        this.tone(659.25, 0.65, 0.09, 'sine', 0.08);
+      },
+      playBasin(trayCaught = false, index = 2) {
+        if (trayCaught) {
+          this.tone(261.63, 0.58, 0.15, 'triangle', 0);
+          this.tone(329.63, 0.62, 0.12, 'sine', 0.03);
+          this.tone(392.0, 0.68, 0.11, 'sine', 0.06);
+        } else {
+          const map = [261.63, 293.66, 392.0, 293.66, 261.63];
+          this.tone(map[index] * 0.5, 0.24, 0.08, 'triangle', 0);
+        }
+      },
+      playUpgrade() {
+        this.tone(329.63, 0.36, 0.11, 'triangle', 0);
+        this.tone(440.0, 0.42, 0.10, 'sine', 0.05);
+        this.tone(523.25, 0.52, 0.09, 'sine', 0.10);
+      },
+      playDrop(type) {
+        if (type === 'echo') {
+          this.tone(523.25, 0.14, 0.04, 'sine');
+        } else if (type === 'heavy') {
+          this.tone(196.0, 0.18, 0.08, 'triangle');
+        } else if (type === 'prism') {
+          this.tone(587.33, 0.20, 0.06, 'sine');
+        }
+      },
+    };
+
+    // ---------- Load Save & Initialize Engine ----------
+    let initialState = null;
+    let offlineOnLoadSec = 0;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.state) {
+          initialState = parsed.state;
+          if (Number.isFinite(parsed.savedAt)) {
+            offlineOnLoadSec = Math.max(0, (Date.now() - parsed.savedAt) / 1000);
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt/blocked localStorage gracefully
+    }
+
+    const engine = new GameEngine(initialState);
+
+    engine.on('hit', (e) => audio.playHit(e.combo, e.heavy));
+    engine.on('bloom', (e) => audio.playBloom(e.overripe, e.combo));
+    engine.on('split', () => audio.playSplit());
+    engine.on('basin', (e) => audio.playBasin(e.trayCaught, e.index));
+    engine.on('upgrade', () => {
+      audio.playUpgrade();
+      saveState();
+      renderUpgrades();
+      updateHUD();
+    });
+
+    function saveState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          state: engine.serialize(),
+          savedAt: Date.now(),
+        }));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    // ---------- Toast Pill ----------
+    const toastEl = document.getElementById('toast-pill');
+    let toastTimer = null;
+    function showToast(msg, duration = 3600) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('show');
+      }, duration);
+    }
+
+    function formatDuration(sec) {
+      if (sec >= 3600) {
+        const h = sec / 3600;
+        return Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`;
+      }
+      if (sec >= 60) {
+        return `${Math.round(sec / 60)}m`;
+      }
+      return `${Math.round(sec)}s`;
+    }
+
+    function applyOfflineAndNotify(seconds) {
+      const summary = engine.simulateOffline(seconds);
+      saveState();
+      updateHUD();
+      renderUpgrades();
+
+      const parts = [`Returned (+${formatDuration(summary.seconds)})`, `+${formatNumber(summary.flowGained)} Flow`];
+      if (summary.dropsGained > 0) parts.push(`+${summary.dropsGained} Drops`);
+      if (summary.heavyGained > 0) parts.push(`+${summary.heavyGained} Heavy`);
+      if (summary.prismGained > 0) parts.push(`+${summary.prismGained} Prism`);
+      showToast(parts.join(' · '), 4000);
+      return summary;
+    }
+
+    // ---------- Expose Inspection Hook ----------
+    window.__PROTO__ = {
+      engine,
+      getMetrics: () => engine.getMetrics(),
+      simulateOffline: (seconds) => applyOfflineAndNotify(seconds),
+    };
+
+    // ---------- DOM Refs & UI Rendering ----------
+    const elFlow = document.getElementById('m-flow');
+    const elFph = document.getElementById('m-fph');
+    const elRes = document.getElementById('m-res');
+    const elResBar = document.getElementById('m-res-bar');
+    const elFuel = document.getElementById('m-fuel');
+    const elRipe = document.getElementById('m-ripe');
+    const elNodes = document.getElementById('dock-nodes');
+    const elStd = document.getElementById('c-std');
+    const elHeavy = document.getElementById('c-heavy');
+    const elPrism = document.getElementById('c-prism');
+    const elUpgradeList = document.getElementById('upgrade-list');
+    const dropPills = Array.from(document.querySelectorAll('.drop-pill'));
+
+    // Build upgrade buttons once and update values in place (zero flicker!)
+    const upgEls = new Map();
+    function initUpgradeButtons() {
+      elUpgradeList.innerHTML = '';
+      for (const u of engine.getUpgrades()) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'upg-btn';
+        btn.dataset.id = u.id;
+        btn.innerHTML = `
+          <span class="upg-dot" style="background:${u.accent}; color:${u.accent}"></span>
+          <span class="upg-mid">
+            <span class="upg-name-row">
+              <span class="upg-name">${u.name}</span>
+              <span class="upg-lvl">Lv ${u.level}</span>
+            </span>
+            <span class="upg-effect">${u.effect}</span>
+          </span>
+          <span class="upg-cost">${formatNumber(u.cost)}</span>
+        `;
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          engine.buyUpgrade(u.id);
+        });
+        elUpgradeList.appendChild(btn);
+        upgEls.set(u.id, {
+          btn,
+          lvl: btn.querySelector('.upg-lvl'),
+          effect: btn.querySelector('.upg-effect'),
+          cost: btn.querySelector('.upg-cost'),
+        });
+      }
+    }
+
+    function renderUpgrades() {
+      for (const u of engine.getUpgrades()) {
+        const ref = upgEls.get(u.id);
+        if (!ref) continue;
+        ref.lvl.textContent = `Lv ${u.level}`;
+        ref.effect.textContent = u.effect;
+        ref.cost.textContent = formatNumber(u.cost);
+        ref.btn.disabled = !u.affordable;
+        ref.btn.classList.toggle('affordable', u.affordable);
+      }
+      elNodes.textContent = `${engine.getUnlockedPegs().length} pegs`;
+    }
+
+    function updateHUD() {
+      const m = engine.getMetrics();
+      elFlow.textContent = formatNumber(m.flow);
+      elFph.textContent = `${formatNumber(m.flowPerHour)}/h`;
+      elRes.textContent = `${m.resonanceMult.toFixed(2)}x`;
+      const maxRes = engine.getMaxResonance();
+      elResBar.style.width = `${Math.max(4, Math.min(100, (engine.resonance / maxRes) * 100))}%`;
+
+      const stdFloor = Math.floor(engine.reservoir);
+      const stdCap = engine.getReservoirCap();
+      elFuel.textContent = `${stdFloor} / ${stdCap}`;
+      elRipe.textContent = `${Math.round(m.ripeRatio * 100)}%`;
+
+      elStd.textContent = String(stdFloor);
+      elHeavy.textContent = String(Math.floor(engine.heavyStock));
+      elPrism.textContent = String(Math.floor(engine.prismStock));
+
+      for (const p of dropPills) {
+        const dt = p.dataset.drop;
+        p.classList.toggle('active', engine.activeDropType === dt);
+        const isEmpty =
+          (dt === 'standard' && engine.reservoir < 1) ||
+          (dt === 'heavy' && engine.heavyStock < 1) ||
+          (dt === 'prism' && engine.prismStock < 1);
+        p.classList.toggle('empty', isEmpty);
+      }
+    }
+
+    initUpgradeButtons();
+    renderUpgrades();
+    updateHUD();
+
+    // Apply real offline progression on load if returning after > 5s
+    if (offlineOnLoadSec > 5) {
+      applyOfflineAndNotify(offlineOnLoadSec);
+    }
+
+    // ---------- Drop Type Selector ----------
+    for (const pill of dropPills) {
+      pill.addEventListener('click', () => {
+        audio.unlock();
+        engine.activeDropType = pill.dataset.drop;
+        updateHUD();
+      });
+    }
+
+    // ---------- Audio Mute Toggle ----------
+    const btnAudio = document.getElementById('btn-audio');
+    const iconOn = document.getElementById('icon-sound-on');
+    const iconOff = document.getElementById('icon-sound-off');
+    btnAudio.addEventListener('click', () => {
+      audio.unlock();
+      audio.setMuted(!audio.muted);
+      btnAudio.classList.toggle('muted', audio.muted);
+      iconOn.style.display = audio.muted ? 'none' : 'block';
+      iconOff.style.display = audio.muted ? 'block' : 'none';
+    });
+
+    // ---------- Time-Warp & Reset ----------
+    document.querySelectorAll('[data-warp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        const secs = Number(btn.dataset.warp);
+        applyOfflineAndNotify(secs);
+      });
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      audio.unlock();
+      engine.reset();
+      try { localStorage.removeItem(SAVE_KEY); } catch {}
+      renderUpgrades();
+      updateHUD();
+      showToast('Board reset · fresh ripe start');
+    });
+
+    // ---------- Canvas Setup (HiDPI + Pointer Controls) ----------
+    const frame = document.getElementById('canvas-frame');
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    let scale = 1;
+    let dpr = 1;
+
+    function resizeCanvas() {
+      const rect = frame.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      scale = (rect.width / WORLD_W) * dpr;
+    }
+
+    const ro = new ResizeObserver(resizeCanvas);
+    ro.observe(frame);
+    resizeCanvas();
+
+    let pointerDown = false;
+    let holdTimer = 0;
+
+    function pointerToWorldX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (clientX - rect.left) / Math.max(1, rect.width);
+      return Math.max(MIN_DROP_X, Math.min(MAX_DROP_X, nx * WORLD_W));
+    }
+
+    function triggerDrop() {
+      const type = engine.releaseDrop(engine.aimX);
+      audio.playDrop(type);
+      updateHUD();
+      renderUpgrades();
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      engine.aimX = pointerToWorldX(e.clientX);
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      audio.unlock();
+      pointerDown = true;
+      holdTimer = 0.34; // Gentle cadence when held
+      engine.aimX = pointerToWorldX(e.clientX);
+      canvas.setPointerCapture?.(e.pointerId);
+      triggerDrop();
+    });
+
+    const releasePointer = () => {
+      pointerDown = false;
+    };
+    canvas.addEventListener('pointerup', releasePointer);
+    canvas.addEventListener('pointercancel', releasePointer);
+    canvas.addEventListener('pointerleave', () => {
+      if (!pointerDown) return;
+    });
+
+    // ---------- Geometric Drawing Helpers ----------
+    function drawDiamond(x, y, r) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+    }
+
+    function drawStar(x, y, outerR, innerR, points = 8) {
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const ang = (Math.PI * i) / points - Math.PI / 2;
+        const rad = i % 2 === 0 ? outerR : innerR;
+        const px = x + Math.cos(ang) * rad;
+        const py = y + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawBoard(timeSec) {
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+      // Warm paper background
+      ctx.fillStyle = '#FAF9F6';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Delicate geometric drafting lines (subtle acoustic instrument feel)
+      ctx.strokeStyle = 'rgba(42, 41, 39, 0.045)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, 315, 210, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, 315, 130, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Side cushion walls
+      ctx.fillStyle = '#EFECE5';
+      ctx.fillRect(0, 0, WALL_LEFT, WORLD_H);
+      ctx.fillRect(WALL_RIGHT, 0, WORLD_W - WALL_RIGHT, WORLD_H);
+
+      ctx.strokeStyle = 'rgba(42, 41, 39, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(WALL_LEFT, 16);
+      ctx.lineTo(WALL_LEFT, BASIN_BOTTOM_Y);
+      ctx.moveTo(WALL_RIGHT, 16);
+      ctx.lineTo(WALL_RIGHT, BASIN_BOTTOM_Y);
+      ctx.stroke();
+
+      // Top release rail
+      ctx.strokeStyle = 'rgba(42, 41, 39, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(MIN_DROP_X, RAIL_Y);
+      ctx.lineTo(MAX_DROP_X, RAIL_Y);
+      ctx.stroke();
+
+      // Dotted vertical drop guide & soft preview arc
+      const nextType = engine.getNextDropType();
+      const previewColors = {
+        standard: '#2A2927',
+        heavy: '#D4A359',
+        prism: '#5B7C99',
+        echo: '#8C887F',
+      };
+      const pvColor = previewColors[nextType];
+
+      ctx.save();
+      ctx.strokeStyle = nextType === 'standard' ? 'rgba(42, 41, 39, 0.18)' : pvColor;
+      ctx.globalAlpha = nextType === 'standard' ? 1 : 0.42;
+      ctx.setLineDash([3, 7]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(engine.aimX, RAIL_Y + 12);
+      ctx.lineTo(engine.aimX, 152);
+      ctx.stroke();
+      ctx.restore();
+
+      // Dropper carriage & next orb preview on rail
+      const pr = nextType === 'heavy' ? 10.5 : nextType === 'prism' ? 9 : nextType === 'echo' ? 6.5 : 8.2;
+      ctx.fillStyle = pvColor;
+      if (nextType === 'echo') {
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(engine.aimX, RAIL_Y, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else if (nextType === 'prism') {
+        ctx.beginPath();
+        ctx.arc(engine.aimX, RAIL_Y, pr + 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(91, 124, 153, 0.16)';
+        ctx.fill();
+        drawDiamond(engine.aimX, RAIL_Y, pr);
+        ctx.fillStyle = '#5B7C99';
+        ctx.fill();
+        drawDiamond(engine.aimX, RAIL_Y, pr * 0.45);
+        ctx.fillStyle = '#FAF9F6';
+        ctx.fill();
+      } else {
+        if (nextType === 'heavy') {
+          ctx.beginPath();
+          ctx.arc(engine.aimX, RAIL_Y, pr + 4, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(212, 163, 89, 0.22)';
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(engine.aimX, RAIL_Y, pr, 0, Math.PI * 2);
+        ctx.fillStyle = pvColor;
+        ctx.fill();
+      }
+
+      // Soft ambient dripper spout hint at very top center
+      const dripProg = 1 - Math.max(0, Math.min(1, engine._ambientTimer / engine.getAmbientInterval()));
+      ctx.fillStyle = `rgba(107, 144, 128, ${0.18 + dripProg * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(WORLD_W / 2, 16, 2.2 + dripProg * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expanding harmonic ripples (behind pegs for calm depth)
+      for (let i = 0; i < engine.ripples.length; i++) {
+        const rp = engine.ripples[i];
+        const t = rp.r / rp.maxR;
+        const alpha = rp.alpha * (1 - t) * (1 - t);
+        if (alpha <= 0.01) continue;
+        ctx.save();
+        ctx.strokeStyle = rp.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 2.2 * (1 - t * 0.65);
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Bottom 5 collector basins
+      const innerW = WALL_RIGHT - WALL_LEFT;
+      const basinW = innerW / BASIN_COUNT;
+      const basinColors = ['#8C887F', '#5B7C99', '#D4A359', '#5B7C99', '#8C887F'];
+
+      for (let b = 0; b < BASIN_COUNT; b++) {
+        const bx = WALL_LEFT + b * basinW;
+        const flash = engine.basinFlash[b];
+        const fillAlpha = 0.045 + flash * 0.22;
+        ctx.fillStyle = basinColors[b];
+        ctx.globalAlpha = fillAlpha;
+        ctx.fillRect(bx + 1, BASIN_TOP_Y + 4, basinW - 2, BASIN_BOTTOM_Y - BASIN_TOP_Y - 4);
+        ctx.globalAlpha = 1;
+
+        // Basin rim hairline
+        ctx.strokeStyle = 'rgba(42, 41, 39, 0.09)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(bx, BASIN_BOTTOM_Y);
+        ctx.lineTo(bx + basinW, BASIN_BOTTOM_Y);
+        ctx.stroke();
+
+        // Basin multiplier readout
+        const mult = engine.getBasinMult(b);
+        ctx.fillStyle = flash > 0.2 ? '#2A2927' : '#8C887F';
+        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${mult.toFixed(2).replace(/\.00$/, '')}x`, bx + basinW / 2, BASIN_TOP_Y + 42);
+      }
+
+      // Soft rounded dividers between basins
+      for (let b = 1; b < BASIN_COUNT; b++) {
+        const dx = WALL_LEFT + b * basinW;
+        ctx.strokeStyle = 'rgba(42, 41, 39, 0.22)';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(dx, BASIN_TOP_Y + 2);
+        ctx.lineTo(dx, BASIN_BOTTOM_Y - 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#2A2927';
+        ctx.beginPath();
+        ctx.arc(dx, BASIN_TOP_Y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Gently swaying Harmonic Tray
+      const trayX = engine.getTrayX();
+      const trayHalfW = engine.getTrayHalfWidth();
+      const trayDrop = Math.sin(engine.trayBounce * Math.PI) * 5;
+      const ty = TRAY_Y + trayDrop;
+
+      ctx.save();
+      // Subtle guide rail
+      ctx.strokeStyle = 'rgba(212, 163, 89, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(WALL_LEFT + 16, TRAY_Y + 4);
+      ctx.lineTo(WALL_RIGHT - 16, TRAY_Y + 4);
+      ctx.stroke();
+
+      // Tray body shadow glow
+      ctx.fillStyle = `rgba(212, 163, 89, ${0.14 + engine.trayBounce * 0.24})`;
+      ctx.beginPath();
+      ctx.roundRect(trayX - trayHalfW, ty - 4, trayHalfW * 2, 12, 999);
+      ctx.fill();
+
+      // Tray cradle stroke
+      ctx.strokeStyle = '#D4A359';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(trayX - trayHalfW + 3, ty - 1);
+      ctx.quadraticCurveTo(trayX, ty + 7, trayX + trayHalfW - 3, ty - 1);
+      ctx.stroke();
+
+      // Center equilibrium pip
+      ctx.fillStyle = '#D4A359';
+      ctx.beginPath();
+      ctx.arc(trayX, ty + 2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Pegs with permanent Mastery geometry & multi-hour Ripeness halos
+      const unlockedLvl = engine.upgrades.peg_rings;
+      for (let i = 0; i < engine.pegs.length; i++) {
+        const p = engine.pegs[i];
+        if (p.unlockLevel > unlockedLvl) continue;
+
+        const spring = 1 + p.pulse * 0.28;
+        const r = p.radius * spring;
+        const breath = 0.5 + 0.5 * Math.sin(timeSec * 2.1 + p.id * 0.7);
+
+        // Ripeness halos
+        if (p.ripeness >= 1.5) {
+          // Overripe Double-Bloom (terracotta + ochre concentric rings)
+          ctx.save();
+          ctx.strokeStyle = '#C97B63';
+          ctx.globalAlpha = 0.45 + breath * 0.35;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 9.5 + breath * 2.2, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(201, 123, 99, 0.14)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 6.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#D4A359';
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.ripeness >= 1.0) {
+          // Full Bloom (sage crisp ring + subtle fill)
+          ctx.save();
+          ctx.fillStyle = 'rgba(107, 144, 128, 0.15)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 6.5 + breath * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#6B9080';
+          ctx.globalAlpha = 0.62 + breath * 0.22;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 5.5 + breath * 1.1, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.ripeness >= 0.35) {
+          // Warm Ring (growing arc proportional to progress toward Full Bloom)
+          const prog = (p.ripeness - 0.35) / 0.65;
+          ctx.save();
+          ctx.strokeStyle = '#D4A359';
+          ctx.globalAlpha = 0.28 + prog * 0.35;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 4.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Core Mastery geometry: Circle -> Ring -> Diamond -> Star
+        const coreColor =
+          p.ripeness >= 1.5
+            ? '#C97B63'
+            : p.ripeness >= 1.0
+              ? '#6B9080'
+              : p.tier >= 2
+                ? '#3D3B37'
+                : '#8C887F';
+
+        if (p.tier === 0) {
+          ctx.fillStyle = p.ripeness >= 0.35 ? coreColor : '#C8C3B8';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.66, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.tier === 1) {
+          ctx.strokeStyle = coreColor;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = coreColor;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.tier === 2) {
+          drawDiamond(p.x, p.y, r * 0.88);
+          ctx.fillStyle = coreColor;
+          ctx.fill();
+          ctx.fillStyle = '#FAF9F6';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          drawStar(p.x, p.y, r * 0.96, r * 0.56, 8);
+          ctx.fillStyle = p.ripeness >= 1.5 ? '#C97B63' : p.ripeness >= 1.0 ? '#6B9080' : '#D4A359';
+          ctx.fill();
+          ctx.fillStyle = '#FAF9F6';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 0.26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Falling orbs & delicate motion ribbons
+      for (let i = 0; i < engine.orbs.length; i++) {
+        const o = engine.orbs[i];
+
+        // Ribbon trail
+        if (o.trail.length > 1) {
+          for (let k = 1; k < o.trail.length; k++) {
+            const p0 = o.trail[k - 1];
+            const p1 = o.trail[k];
+            const frac = k / o.trail.length;
+            ctx.strokeStyle = o.trailColor;
+            ctx.globalAlpha = (o.isAmbient ? 0.14 : o.type === 'echo' ? 0.16 : 0.28) * frac;
+            ctx.lineWidth = Math.max(1, o.r * 1.15 * frac);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Orb body
+        if (o.isAmbient) {
+          ctx.fillStyle = 'rgba(107, 144, 128, 0.26)';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (o.type === 'prism') {
+          ctx.fillStyle = 'rgba(91, 124, 153, 0.2)';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r + 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          drawDiamond(o.x, o.y, o.r + 0.5);
+          ctx.fillStyle = '#5B7C99';
+          ctx.fill();
+          drawDiamond(o.x, o.y, o.r * 0.44);
+          ctx.fillStyle = '#FAF9F6';
+          ctx.fill();
+        } else if (o.type === 'heavy') {
+          ctx.fillStyle = 'rgba(212, 163, 89, 0.24)';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r + 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#D4A359';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(o.x - o.r * 0.25, o.y - o.r * 0.25, o.r * 0.35, Math.PI, Math.PI * 1.6);
+          ctx.stroke();
+        } else if (o.type === 'echo') {
+          ctx.strokeStyle = '#8C887F';
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 0.65;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.fillStyle = o.color;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Particle bursts
+      for (let i = 0; i < engine.particles.length; i++) {
+        const pt = engine.particles[i];
+        const lifeFrac = pt.life / pt.maxLife;
+        ctx.save();
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = Math.max(0, 1 - lifeFrac);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(0.5, pt.r * (1 - lifeFrac * 0.5)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating numeric feedback
+      for (let i = 0; i < engine.floats.length; i++) {
+        const fl = engine.floats[i];
+        const t = fl.life / fl.maxLife;
+        const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = fl.color;
+        ctx.font = `600 ${Math.round(12 * fl.scale)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fl.text, fl.x, fl.y);
+        ctx.restore();
+      }
+    }
+
+    // ---------- Main 60fps Loop ----------
+    let lastTs = performance.now();
+    let hudAccum = 0;
+    let saveAccum = 0;
+
+    function frameLoop(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+
+      engine.tick(dt);
+      engine.stepVisuals(dt, false);
+
+      if (pointerDown) {
+        holdTimer -= dt;
+        if (holdTimer <= 0) {
+          holdTimer = 0.34;
+          triggerDrop();
+        }
+      }
+
+      drawBoard(now / 1000);
+
+      hudAccum += dt;
+      if (hudAccum >= 0.14) {
+        hudAccum = 0;
+        updateHUD();
+        renderUpgrades();
+      }
+
+      saveAccum += dt;
+      if (saveAccum >= 5) {
+        saveAccum = 0;
+        saveState();
+      }
+
+      requestAnimationFrame(frameLoop);
+    }
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveState();
+    });
+    window.addEventListener('beforeunload', saveState);
+
+    requestAnimationFrame(frameLoop);
+  </script>
+</body>
+</html>

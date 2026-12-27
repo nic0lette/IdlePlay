@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Drift</title>
+  <meta name="description" content="A calm, theme-agnostic idle game combining open-field sweeping, multi-hour geode blooms, and ricocheting echo orbs." />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Drift</h1>
+        <button id="shift-btn" class="shift-btn" type="button" title="Harmonic Shift available">
+          <span class="shift-dot" aria-hidden="true"></span>
+          <span>Shift +40%</span>
+        </button>
+      </div>
+
+      <div class="metrics" aria-label="Progress metrics">
+        <div class="metric">
+          <div class="metric-label">Flow</div>
+          <div class="metric-val" id="m-flow">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Flow / hr</div>
+          <div class="metric-val sage" id="m-rate">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Resonance</div>
+          <div class="metric-val ochre" id="m-res">1.00×</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Ribbon</div>
+          <div class="metric-val terracotta" id="m-ribbon">1.0×</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Field</div>
+          <div class="metric-val slate" id="m-field">0%</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="save-btn" class="icon-btn" type="button" aria-label="Export or import save" title="Save data">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+        </button>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
+          <svg id="mute-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <canvas id="game-canvas" aria-label="Drift constellation field"></canvas>
+      <div class="notice-slot" aria-live="polite">
+        <div id="whisper" class="whisper">Glide to gather · Pass an anchor to bank</div>
+        <div id="toast" class="toast"></div>
+      </div>
+    </main>
+
+    <section id="upgrade-dock" class="dock" aria-label="Upgrades"></section>
+
+    <footer class="footerbar">
+      <div class="footer-left">
+        <span id="status-line">3 Nodes · 1 Geode · Triad</span>
+        <span id="harmony-badge" style="display:none; color:#B48336;"></span>
+        <a class="footer-link" href="./prototypes/">Prototypes</a>
+      </div>
+      <div class="footer-right">
+        <div class="warp-group" id="warp-group">
+          <span class="warp-items">
+            <button class="chip-btn" id="warp-15m" data-warp="900" type="button">+15m</button>
+            <button class="chip-btn" id="warp-1h" data-warp="3600" type="button">+1h</button>
+            <button class="chip-btn" id="warp-4h" data-warp="14400" type="button">+4h</button>
+            <button class="chip-btn" id="warp-8h" data-warp="28800" type="button">+8h</button>
+            <button class="chip-btn danger" id="reset-btn" type="button">Reset</button>
+          </span>
+          <button class="chip-btn" id="warp-toggle" type="button" title="Toggle time-warp tools">Time</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Harmonic Shift confirmation modal -->
+  <div id="shift-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shift-title">
+    <div class="modal">
+      <h2 id="shift-title">Harmonic Shift</h2>
+      <p id="shift-desc">Re-tune your constellation into the next pattern for a permanent compounding bonus.</p>
+      <div class="modal-actions">
+        <button class="btn" id="shift-cancel" type="button">Not yet</button>
+        <button class="btn primary" id="shift-confirm" type="button">Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save export/import modal -->
+  <div id="save-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="save-title">
+    <div class="modal">
+      <h2 id="save-title">Save Data</h2>
+      <p>Progress saves automatically in your browser. Copy to back up or paste to restore.</p>
+      <textarea id="save-text" aria-label="Serialized save JSON"></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="save-close" type="button">Close</button>
+        <button class="btn" id="save-import" type="button">Load</button>
+        <button class="btn primary" id="save-copy" type="button">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

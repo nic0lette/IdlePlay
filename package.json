@@ -1,0 +1,12 @@
+{
+  "name": "idleplay-drift",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drift — a calm, theme-agnostic idle + active constellation-sweeping and kinetic-echo game.",
+  "scripts": {
+    "start": "node server.js",
+    "eval": "node tests/evaluate.mjs",
+    "bundle": "node scripts/build-standalone.mjs"
+  }
+}

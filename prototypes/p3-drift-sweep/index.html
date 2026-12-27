@@ -1,0 +1,1726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Drift Sweep — IdlePlay</title>
+  <style>
+    :root {
+      --bg: #F5F3EE;
+      --surface: rgba(250, 249, 246, 0.90);
+      --surface-solid: #FAF9F6;
+      --ink: #2A2927;
+      --muted: #8C887F;
+      --line: rgba(42, 41, 39, 0.10);
+      --line-strong: rgba(42, 41, 39, 0.22);
+      --sage: #6B9080;
+      --terracotta: #C97B63;
+      --ochre: #D4A359;
+      --slate: #5B7C99;
+      --shadow: 0 4px 18px rgba(42, 41, 39, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      position: relative;
+    }
+
+    /* ---- Top HUD ---- */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .back-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+      white-space: nowrap;
+    }
+
+    .back-link:hover {
+      color: var(--ink);
+      background: rgba(42, 41, 39, 0.04);
+      border-color: var(--line);
+    }
+
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+
+    .metrics {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .metrics::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding: 3px 10px;
+      border-radius: 9px;
+      background: rgba(245, 243, 238, 0.72);
+      border: 1px solid var(--line);
+      min-width: 68px;
+      white-space: nowrap;
+    }
+
+    .chip-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .chip-value {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .chip-value.accent-sage { color: #4B6E5F; }
+    .chip-value.accent-ochre { color: #A67930; }
+    .chip-value.accent-slate { color: #42617C; }
+    .chip-value.accent-terracotta { color: #A95C45; }
+
+    .actions-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--surface-solid);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 150ms ease, background 150ms ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--line-strong);
+      background: #FFFFFF;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn[aria-pressed="true"] {
+      color: var(--muted);
+      opacity: 0.75;
+    }
+
+    /* ---- Full-bleed Canvas Stage ---- */
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 68% 62% at 50% 48%, rgba(255, 253, 248, 0.72) 0%, rgba(245, 243, 238, 0) 72%),
+        var(--bg);
+    }
+
+    canvas#field {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .hint-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(250, 249, 246, 0.86);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      pointer-events: none;
+      transition: opacity 450ms ease, transform 450ms ease;
+      box-shadow: 0 2px 10px rgba(42, 41, 39, 0.04);
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .hint-pill.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-6px);
+    }
+
+    .return-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(42, 41, 39, 0.90);
+      color: #F5F3EE;
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 280ms ease, transform 280ms ease;
+      box-shadow: 0 8px 24px rgba(42, 41, 39, 0.14);
+      white-space: nowrap;
+      z-index: 30;
+    }
+
+    .return-pill.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---- Bottom Upgrade Dock & Time-Warp Bar ---- */
+    .bottom-wrap {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--line);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .upgrade-dock {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 14px 8px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .upg-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(245, 243, 238, 0.72);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 140ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease, opacity 160ms ease;
+      font-family: inherit;
+    }
+
+    .upg-card:disabled {
+      cursor: default;
+      opacity: 0.62;
+    }
+
+    .upg-card.affordable {
+      background: #FFFFFF;
+      border-color: var(--upg-accent, var(--sage));
+      box-shadow: 0 3px 12px rgba(42, 41, 39, 0.06);
+    }
+
+    .upg-card.affordable:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 18px rgba(42, 41, 39, 0.09);
+    }
+
+    .upg-card.affordable:active {
+      transform: translateY(0) scale(0.985);
+    }
+
+    .upg-card.maxed {
+      opacity: 0.56;
+      background: rgba(245, 243, 238, 0.45);
+    }
+
+    .upg-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .upg-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .upg-tier {
+      font-size: 10.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .upg-desc {
+      font-size: 10.8px;
+      line-height: 1.3;
+      color: #6B675F;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 28px;
+    }
+
+    .upg-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .upg-pips {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .pip {
+      width: 6px;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(42, 41, 39, 0.13);
+      transition: background 180ms ease;
+    }
+
+    .pip.filled {
+      background: var(--upg-accent, var(--sage));
+    }
+
+    .upg-cost {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(42, 41, 39, 0.05);
+      white-space: nowrap;
+    }
+
+    .upg-card.affordable .upg-cost {
+      background: var(--upg-accent, var(--sage));
+      color: #FAF9F6;
+    }
+
+    .warp-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 16px 8px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .warp-label {
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .warp-buttons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .warp-btn {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      color: #524F49;
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 3px 9px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .warp-btn:hover {
+      background: #FFFFFF;
+      color: var(--ink);
+      border-color: var(--line-strong);
+    }
+
+    .warp-btn.reset {
+      color: #9F5A47;
+      border-color: rgba(201, 123, 99, 0.28);
+    }
+
+    .warp-btn.reset:hover {
+      background: rgba(201, 123, 99, 0.10);
+      border-color: rgba(201, 123, 99, 0.55);
+    }
+
+    /* Responsive layout */
+    @media (max-width: 820px) {
+      .topbar {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .title {
+        display: none;
+      }
+      .chip {
+        min-width: 58px;
+        padding: 2px 7px;
+      }
+      .upgrade-dock {
+        grid-template-columns: repeat(5, minmax(136px, 1fr));
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 8px 10px 6px;
+      }
+      .upgrade-dock::-webkit-scrollbar {
+        display: none;
+      }
+      .warp-bar {
+        padding: 4px 10px 7px;
+      }
+      .hint-pill {
+        font-size: 11px;
+        max-width: 92vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <a class="back-link" href="../">&larr; Lab</a>
+        <div class="title">Drift Sweep</div>
+      </div>
+
+      <div class="metrics" aria-label="Metrics">
+        <div class="chip">
+          <span class="chip-label">Flow</span>
+          <span class="chip-value" id="m-flow">0</span>
+        </div>
+        <div class="chip">
+          <span class="chip-label">Flow / hr</span>
+          <span class="chip-value accent-sage" id="m-fph">0</span>
+        </div>
+        <div class="chip">
+          <span class="chip-label">Resonance</span>
+          <span class="chip-value accent-ochre" id="m-res">1.00&times;</span>
+        </div>
+        <div class="chip">
+          <span class="chip-label">Ribbon</span>
+          <span class="chip-value accent-terracotta" id="m-ribbon">1.0&times;</span>
+        </div>
+        <div class="chip">
+          <span class="chip-label">Field</span>
+          <span class="chip-value accent-slate" id="m-field">0%</span>
+        </div>
+      </div>
+
+      <div class="actions-right">
+        <button class="icon-btn" id="btn-mute" type="button" title="Toggle audio" aria-label="Toggle audio" aria-pressed="false">
+          <svg id="icon-audio-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-audio-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="field" aria-label="Drift Sweep constellation field"></canvas>
+      <div class="hint-pill" id="hint-pill">Glide across motes, chains &amp; geodes &mdash; sweep an anchor to bank</div>
+      <div class="return-pill" id="return-pill" role="status" aria-live="polite"></div>
+    </main>
+
+    <div class="bottom-wrap">
+      <section class="upgrade-dock" id="upgrade-dock" aria-label="Upgrades"></section>
+      <div class="warp-bar">
+        <span class="warp-label" id="warp-status">Time Warp &middot; 3 Nodes</span>
+        <div class="warp-buttons">
+          <button class="warp-btn" type="button" data-warp="900">+15m</button>
+          <button class="warp-btn" type="button" data-warp="3600">+1h</button>
+          <button class="warp-btn" type="button" data-warp="14400">+4h</button>
+          <button class="warp-btn" type="button" data-warp="28800">+8h</button>
+          <button class="warp-btn reset" type="button" id="btn-reset">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { GameEngine } from './sim.js';
+
+    // ---- Constants & Matte Palette ----
+    const STORAGE_KEY = 'idleplay_p3';
+    const PALETTE = {
+      bg: '#F5F3EE',
+      ink: '#2A2927',
+      muted: '#8C887F',
+      sage: '#6B9080',
+      terracotta: '#C97B63',
+      ochre: '#D4A359',
+      slate: '#5B7C99',
+    };
+    const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+
+    function hexToRgba(hex, alpha) {
+      const h = hex.replace('#', '');
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function formatNum(n) {
+      if (!Number.isFinite(n)) return '0';
+      if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+      if (n >= 1e4) return `${(n / 1e3).toFixed(1)}k`;
+      if (n >= 1e3) return Math.round(n).toLocaleString();
+      if (n >= 100) return Math.round(n).toString();
+      if (n >= 10) return n.toFixed(0);
+      return n.toFixed(1).replace(/\.0$/, '');
+    }
+
+    function formatDuration(sec) {
+      if (sec >= 3600) {
+        const h = sec / 3600;
+        return Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`;
+      }
+      const m = Math.max(1, Math.round(sec / 60));
+      return `${m}m`;
+    }
+
+    // ---- Procedural Soft Pentatonic Web Audio ----
+    class ChimeAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.lastNoteAt = 0;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setMuted(m) {
+        this.muted = Boolean(m);
+      }
+
+      _tone(freq, gainPeak = 0.055, dur = 0.42, type = 'sine', delay = 0) {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.04);
+      }
+
+      playMote(ribbonCount) {
+        const now = performance.now();
+        if (now - this.lastNoteAt < 58) return;
+        this.lastNoteAt = now;
+        const idx = Math.min(PENTATONIC.length - 1, Math.floor(ribbonCount / 3) % PENTATONIC.length);
+        this._tone(PENTATONIC[idx], 0.032, 0.28, 'sine');
+      }
+
+      playFilamentSnap(combo) {
+        const idx = Math.min(PENTATONIC.length - 1, Math.max(0, (combo - 1) % PENTATONIC.length));
+        const octave = combo >= 9 ? 2 : 1;
+        this._tone(PENTATONIC[idx] * octave, 0.05, 0.42, 'triangle');
+      }
+
+      playFilamentComplete() {
+        this._tone(PENTATONIC[5], 0.055, 0.55, 'sine', 0);
+        this._tone(PENTATONIC[7], 0.05, 0.65, 'sine', 0.07);
+      }
+
+      playGeodeFracture(tier = 1) {
+        const base = PENTATONIC[1 + Math.min(2, tier - 1)];
+        this._tone(base, 0.065, 0.30, 'triangle', 0);
+        this._tone(base * 1.5, 0.032, 0.22, 'sine', 0.03);
+      }
+
+      playGeodeCrack(tier = 1) {
+        const rootIdx = Math.min(4, tier);
+        this._tone(PENTATONIC[rootIdx], 0.06, 0.72, 'triangle', 0);
+        this._tone(PENTATONIC[rootIdx + 2], 0.048, 0.76, 'sine', 0.045);
+        this._tone(PENTATONIC[Math.min(PENTATONIC.length - 1, rootIdx + 4)], 0.045, 0.85, 'sine', 0.095);
+      }
+
+      playBank(count, leveledUp) {
+        const scale = Math.min(1, 0.65 + count / 30);
+        this._tone(PENTATONIC[0], 0.055 * scale, 0.80, 'sine', 0);
+        this._tone(PENTATONIC[2], 0.048 * scale, 0.85, 'triangle', 0.04);
+        this._tone(PENTATONIC[4], 0.048 * scale, 0.92, 'sine', 0.085);
+        if (leveledUp) {
+          this._tone(PENTATONIC[5], 0.05, 1.05, 'sine', 0.16);
+          this._tone(PENTATONIC[8], 0.038, 1.15, 'sine', 0.22);
+        }
+      }
+
+      playHarmonicEcho() {
+        this._tone(PENTATONIC[6], 0.025, 0.45, 'sine', 0.12);
+      }
+
+      playUpgrade() {
+        this._tone(PENTATONIC[2], 0.045, 0.35, 'sine', 0);
+        this._tone(PENTATONIC[4], 0.045, 0.42, 'sine', 0.055);
+        this._tone(PENTATONIC[5], 0.05, 0.55, 'triangle', 0.11);
+      }
+    }
+
+    // ---- Load & Hydrate Saved State ----
+    const audio = new ChimeAudio();
+    let initialOfflineSummary = null;
+
+    function loadSaved() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+
+    const saved = loadSaved();
+    const engine = new GameEngine(saved);
+
+    if (saved && typeof saved.savedAt === 'number') {
+      const elapsedSec = (Date.now() - saved.savedAt) / 1000;
+      if (elapsedSec > 30 && elapsedSec < 60 * 60 * 24 * 365) {
+        initialOfflineSummary = engine.simulateOffline(elapsedSec);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(engine.serialize()));
+      } catch {
+        // Ignore storage quota errors safely
+      }
+    }
+
+    // ---- DOM Refs ----
+    const canvas = document.getElementById('field');
+    const ctx = canvas.getContext('2d');
+    const elFlow = document.getElementById('m-flow');
+    const elFph = document.getElementById('m-fph');
+    const elRes = document.getElementById('m-res');
+    const elRibbon = document.getElementById('m-ribbon');
+    const elField = document.getElementById('m-field');
+    const elHint = document.getElementById('hint-pill');
+    const elReturnPill = document.getElementById('return-pill');
+    const elDock = document.getElementById('upgrade-dock');
+    const elWarpStatus = document.getElementById('warp-status');
+    const btnMute = document.getElementById('btn-mute');
+    const iconOn = document.getElementById('icon-audio-on');
+    const iconOff = document.getElementById('icon-audio-off');
+    const btnReset = document.getElementById('btn-reset');
+
+    // ---- Coordinate Projection (Normalized [0..1] <-> HiDPI CSS px) ----
+    let viewW = 800;
+    let viewH = 500;
+    let dpr = 1;
+    let fieldScale = 500;
+    let fieldOffsetX = 0;
+    let fieldOffsetY = 0;
+    let fieldSpanW = 800;
+    let fieldSpanH = 500;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      viewW = Math.max(240, rect.width);
+      viewH = Math.max(200, rect.height);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Balanced padding so anchors & geodes never touch top/bottom bars on any aspect ratio
+      const padX = Math.max(18, viewW * 0.03);
+      const padY = Math.max(16, viewH * 0.035);
+      fieldOffsetX = padX;
+      fieldOffsetY = padY;
+      fieldSpanW = Math.max(200, viewW - padX * 2);
+      fieldSpanH = Math.max(160, viewH - padY * 2);
+      fieldScale = Math.min(fieldSpanW, fieldSpanH);
+    }
+
+    function toPx(nx, ny) {
+      return {
+        x: fieldOffsetX + nx * fieldSpanW,
+        y: fieldOffsetY + ny * fieldSpanH,
+      };
+    }
+
+    function toNorm(px, py) {
+      return {
+        x: Math.max(0, Math.min(1, (px - fieldOffsetX) / Math.max(1, fieldSpanW))),
+        y: Math.max(0, Math.min(1, (py - fieldOffsetY) / Math.max(1, fieldSpanH))),
+      };
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ---- Visual Effects State (Spring Ribbon, Ripples, Shards, Pulses, Pops) ----
+    const POINTER = {
+      active: false,
+      down: false,
+      x: viewW * 0.5,
+      y: viewH * 0.5,
+      nx: 0.5,
+      ny: 0.5,
+      vx: 0,
+      vy: 0,
+      haloPulse: 0,
+      idleHold: 0,
+    };
+
+    const TRAIL_LEN = 24;
+    const ribbonTrail = Array.from({ length: TRAIL_LEN }, () => ({ x: viewW * 0.5, y: viewH * 0.5 }));
+    const ripples = [];      // { x, y, r, maxR, alpha, color, width }
+    const shards = [];       // { x, y, vx, vy, rot, vr, pts, color, alpha, life, maxLife }
+    const edgePulses = [];   // { ax, ay, bx, by, t, color }
+    const spirals = [];      // { sx, sy, tx, ty, t, color, angleOffset }
+    const floatPops = [];    // { x, y, vy, text, color, life, maxLife, scale }
+    const wispTrails = new Map(); // wispId -> [{x,y}]
+
+    function addRipple(nx, ny, maxR, color, width = 1.6) {
+      const p = toPx(nx, ny);
+      ripples.push({ x: p.x, y: p.y, r: 4, maxR, alpha: 0.72, color, width });
+    }
+
+    function addFloatPop(nx, ny, text, color = PALETTE.ink, scale = 1) {
+      const p = toPx(nx, ny);
+      floatPops.push({ x: p.x, y: p.y - 10, vy: -34, text, color, life: 0, maxLife: 1.25, scale });
+    }
+
+    function spawnGeodeShards(nx, ny, radiusNorm, sides, colorKey) {
+      const p = toPx(nx, ny);
+      const rPx = Math.max(16, radiusNorm * fieldScale * 1.15);
+      const color = PALETTE[colorKey] || PALETTE.ochre;
+      const count = Math.max(6, sides + 2);
+
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+        const speed = 90 + Math.random() * 140;
+        const sz = rPx * (0.36 + Math.random() * 0.34);
+        const pts = [
+          { x: 0, y: -sz * 0.8 },
+          { x: sz * 0.72, y: sz * 0.35 },
+          { x: -sz * 0.58, y: sz * 0.52 },
+        ];
+        shards.push({
+          x: p.x + Math.cos(ang) * rPx * 0.25,
+          y: p.y + Math.sin(ang) * rPx * 0.25,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          rot: ang + Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 6.5,
+          pts,
+          color: i % 3 === 0 ? PALETTE.ink : color,
+          alpha: 0.92,
+          life: 0,
+          maxLife: 0.72 + Math.random() * 0.45,
+        });
+      }
+    }
+
+    function handleEngineEvents() {
+      const evs = engine.drainEvents();
+      for (const e of evs) {
+        switch (e.type) {
+          case 'mote_collect':
+            addRipple(e.x, e.y, 26, PALETTE[e.colorKey] || PALETTE.sage, 1.3);
+            audio.playMote(e.ribbonCount);
+            POINTER.haloPulse = Math.min(1, POINTER.haloPulse + 0.25);
+            break;
+
+          case 'filament_snap':
+            addRipple(e.x, e.y, 38, PALETTE[e.colorKey] || PALETTE.slate, 1.8);
+            audio.playFilamentSnap(e.combo);
+            POINTER.haloPulse = Math.min(1, POINTER.haloPulse + 0.38);
+            break;
+
+          case 'filament_complete':
+            addRipple(e.x, e.y, 76, PALETTE.ochre, 2.2);
+            addFloatPop(e.x, e.y, `Chain +${formatNum(e.bonus)}`, '#9A6E26', 0.95);
+            audio.playFilamentComplete();
+            break;
+
+          case 'geode_fracture':
+            addRipple(e.x, e.y, 58, PALETTE.ochre, 2.2);
+            spawnGeodeShards(e.x, e.y, e.radius * 0.45, 4, e.colorKey);
+            audio.playGeodeFracture(e.tier);
+            break;
+
+          case 'geode_crack':
+            addRipple(e.x, e.y, 110, PALETTE[e.colorKey] || PALETTE.ochre, 2.8);
+            addRipple(e.x, e.y, 72, PALETTE.ink, 1.4);
+            spawnGeodeShards(e.x, e.y, e.radius, e.sides, e.colorKey);
+            addFloatPop(e.x, e.y, `Shattered · ${e.moteCount} motes`, PALETTE.ink, 1.0);
+            audio.playGeodeCrack(e.tier);
+            break;
+
+          case 'ribbon_bank': {
+            elHint.classList.add('hidden');
+            const target = toPx(e.x, e.y);
+            const colors = e.ribbonColors && e.ribbonColors.length ? e.ribbonColors : [e.colorKey];
+            const n = Math.min(16, colors.length);
+            for (let i = 0; i < n; i++) {
+              const tNode = ribbonTrail[Math.min(TRAIL_LEN - 1, Math.floor((i / Math.max(1, n)) * TRAIL_LEN))];
+              spirals.push({
+                sx: tNode.x,
+                sy: tNode.y,
+                tx: target.x,
+                ty: target.y,
+                t: -i * 0.025,
+                color: PALETTE[colors[i]] || PALETTE.ochre,
+                angleOffset: (i % 2 === 0 ? 1 : -1) * (0.65 + (i / n) * 0.55),
+              });
+            }
+            addRipple(e.x, e.y, 82, PALETTE[e.colorKey] || PALETTE.sage, 2.4);
+            const totalPop = e.flow + (e.harmonicFlow || 0);
+            const multNote = e.ribbonMult >= 1.15 ? ` (${e.ribbonMult.toFixed(1)}×)` : '';
+            addFloatPop(e.x, e.y, `+${formatNum(totalPop)}${multNote}`, PALETTE.ink, e.leveledUp ? 1.18 : 1.04);
+            audio.playBank(e.count, e.leveledUp);
+
+            if (e.pulses && e.pulses.length > 0) {
+              const fromA = engine.anchors.find((a) => a.id === e.anchorId);
+              if (fromA) {
+                for (const pl of e.pulses) {
+                  const toA = engine.anchors.find((a) => a.id === pl.toId);
+                  if (!toA) continue;
+                  edgePulses.push({
+                    ax: fromA.x,
+                    ay: fromA.y,
+                    bx: toA.x,
+                    by: toA.y,
+                    t: 0,
+                    color: PALETTE.ochre,
+                  });
+                }
+                audio.playHarmonicEcho();
+              }
+            }
+            break;
+          }
+
+          case 'anchor_level_up':
+            addRipple(e.x, e.y, 108, PALETTE.ochre, 2.6);
+            addFloatPop(e.x, e.y, `Ring ${e.level}`, '#A67930', 1.06);
+            break;
+
+          case 'anchor_added':
+            addRipple(e.x, e.y, 118, PALETTE[e.colorKey] || PALETTE.slate, 2.6);
+            addFloatPop(e.x, e.y, 'New Anchor', PALETTE.slate, 1.08);
+            break;
+
+          case 'wisp_bank':
+            addRipple(e.x, e.y, 34, PALETTE[e.colorKey] || PALETTE.sage, 1.2);
+            break;
+
+          default:
+            break;
+        }
+      }
+    }
+
+    // ---- Pointer Handling (Hover-Sweep + Touch-Drag Seamless!) ----
+    function updatePointerFromEvent(ev) {
+      const rect = canvas.getBoundingClientRect();
+      const px = ev.clientX - rect.left;
+      const py = ev.clientY - rect.top;
+      POINTER.vx = px - POINTER.x;
+      POINTER.vy = py - POINTER.y;
+      POINTER.x = px;
+      POINTER.y = py;
+      const n = toNorm(px, py);
+      POINTER.nx = n.x;
+      POINTER.ny = n.y;
+      POINTER.active = true;
+      POINTER.idleHold = 0;
+    }
+
+    canvas.addEventListener('pointerenter', (ev) => {
+      updatePointerFromEvent(ev);
+    });
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      audio.unlock();
+      POINTER.down = true;
+      updatePointerFromEvent(ev);
+      engine.sweepAt(POINTER.nx, POINTER.ny, 0.016, true);
+      handleEngineEvents();
+      refreshHud();
+    });
+
+    canvas.addEventListener('pointermove', (ev) => {
+      // Unlock audio silently on first mouse drag or touch move
+      if (POINTER.down) audio.unlock();
+      updatePointerFromEvent(ev);
+      engine.sweepAt(POINTER.nx, POINTER.ny, 0.016, true);
+      handleEngineEvents();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (POINTER.down) {
+        POINTER.down = false;
+        // Touch-friendly: gently bank ribbon if lifted with motes collected
+        if (engine.getRibbonCount() > 0 && 'ontouchstart' in window) {
+          engine.bankAtAnchor();
+          handleEngineEvents();
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      POINTER.active = false;
+      POINTER.down = false;
+    });
+
+    // Click anywhere on doc unlocks audio once safely
+    document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+
+    // ---- Toast Pill ----
+    let returnPillTimer = null;
+    function showReturnPill(text, durationMs = 4200) {
+      elReturnPill.textContent = text;
+      elReturnPill.classList.add('show');
+      clearTimeout(returnPillTimer);
+      returnPillTimer = setTimeout(() => {
+        elReturnPill.classList.remove('show');
+      }, durationMs);
+    }
+
+    function formatReturnSummary(sum) {
+      const parts = [`Returned (+${formatDuration(sum.seconds)})`, `+${formatNum(sum.flowGained)} Flow`];
+      if (sum.geodesAdded > 0) parts.push(`+${sum.geodesAdded} geode${sum.geodesAdded === 1 ? '' : 's'}`);
+      if (sum.filamentsAdded > 0) parts.push(`+${sum.filamentsAdded} chain${sum.filamentsAdded === 1 ? '' : 's'}`);
+      else if (sum.motesAdded > 0) parts.push(`+${sum.motesAdded} motes`);
+      return parts.join(' · ');
+    }
+
+    // ---- Upgrade Dock Rendering ----
+    let lastDockKey = '';
+    function renderUpgrades(force = false) {
+      const ups = engine.getUpgrades();
+      const key = ups.map((u) => `${u.id}:${u.level}:${u.affordable ? 1 : 0}:${u.maxed ? 1 : 0}`).join('|');
+      if (!force && key === lastDockKey) return;
+      lastDockKey = key;
+
+      elDock.innerHTML = '';
+      for (const u of ups) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'upg-card' + (u.affordable ? ' affordable' : '') + (u.maxed ? ' maxed' : '');
+        btn.style.setProperty('--upg-accent', PALETTE[u.accent] || PALETTE.sage);
+        btn.disabled = !u.affordable;
+        btn.dataset.id = u.id;
+
+        const pips = Array.from({ length: u.maxLevel }, (_, i) =>
+          `<span class="pip${i < u.level ? ' filled' : ''}"></span>`
+        ).join('');
+
+        btn.innerHTML = `
+          <div class="upg-top">
+            <span class="upg-name">${u.name}</span>
+            <span class="upg-tier">T${u.level}/${u.maxLevel}</span>
+          </div>
+          <div class="upg-desc">${u.description}</div>
+          <div class="upg-foot">
+            <div class="upg-pips">${pips}</div>
+            <span class="upg-cost">${u.maxed ? 'Max' : formatNum(u.cost)}</span>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          if (engine.buyUpgrade(u.id)) {
+            audio.playUpgrade();
+            handleEngineEvents();
+            refreshHud(true);
+            saveState();
+          }
+        });
+
+        elDock.appendChild(btn);
+      }
+    }
+
+    function refreshHud(forceDock = false) {
+      const m = engine.getMetrics();
+      const ribMult = engine.getRibbonMultiplier();
+      const ribCount = engine.getRibbonCount();
+
+      elFlow.textContent = formatNum(m.flow);
+      elFph.textContent = formatNum(m.flowPerHour);
+      elRes.textContent = `${m.resonanceMult.toFixed(2)}×`;
+      elRibbon.textContent = ribCount > 0 ? `${ribMult.toFixed(1)}× (${ribCount})` : '1.0×';
+      elField.textContent = `${Math.round(m.activeFuelRatio * 100)}%`;
+      elWarpStatus.textContent = `Time Warp · ${engine.anchors.length} Nodes · ${engine.geodes.length} Geodes`;
+
+      renderUpgrades(forceDock);
+    }
+
+    // ---- Time Warp & Controls ----
+    function triggerTimeWarp(seconds) {
+      audio.unlock();
+      const sum = engine.simulateOffline(seconds);
+      showReturnPill(formatReturnSummary(sum));
+      addRipple(0.5, 0.5, Math.max(viewW, viewH) * 0.45, PALETTE.ochre, 1.5);
+      refreshHud(true);
+      saveState();
+      return sum;
+    }
+
+    document.querySelectorAll('[data-warp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = Number(btn.dataset.warp) || 0;
+        triggerTimeWarp(s);
+      });
+    });
+
+    btnReset.addEventListener('click', () => {
+      audio.unlock();
+      engine.reset();
+      ripples.length = 0;
+      shards.length = 0;
+      edgePulses.length = 0;
+      spirals.length = 0;
+      floatPops.length = 0;
+      wispTrails.clear();
+      elHint.classList.remove('hidden');
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      showReturnPill('Field reset — starter constellation ready');
+      refreshHud(true);
+      saveState();
+    });
+
+    btnMute.addEventListener('click', () => {
+      audio.unlock();
+      const next = !audio.muted;
+      audio.setMuted(next);
+      btnMute.setAttribute('aria-pressed', String(next));
+      iconOn.style.display = next ? 'none' : 'block';
+      iconOff.style.display = next ? 'block' : 'none';
+    });
+
+    // ---- Render Helpers ----
+    function drawBackgroundGeometry(time) {
+      const cx = viewW * 0.5;
+      const cy = viewH * 0.5;
+      const baseR = Math.min(viewW, viewH) * 0.38;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(42, 41, 39, 0.045)';
+      ctx.lineWidth = 1;
+
+      // Subtle architectural astrolabe circles
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * (0.48 + i * 0.30), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Extremely faint rotating meridian arc
+      const rot = time * 0.018;
+      ctx.strokeStyle = 'rgba(107, 144, 128, 0.07)';
+      ctx.setLineDash([4, 10]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * 0.92, rot, rot + Math.PI * 1.15);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function drawConstellationEdges() {
+      const edges = engine.getActiveEdges();
+      for (const [ai, bi] of edges) {
+        const a = engine.anchors[ai];
+        const b = engine.anchors[bi];
+        if (!a || !b) continue;
+        const pa = toPx(a.x, a.y);
+        const pb = toPx(b.x, b.y);
+        const warmth = Math.max(a.polish, b.polish);
+
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = hexToRgba(PALETTE.ink, 0.08 + warmth * 0.08);
+        ctx.lineWidth = 1 + warmth * 0.65;
+        ctx.stroke();
+
+        if (engine.upgrades.harmonic_link > 0) {
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.strokeStyle = hexToRgba(PALETTE.ochre, 0.08 + engine.upgrades.harmonic_link * 0.045);
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+      }
+
+      // Animated harmonic pulses traveling between anchors
+      for (const p of edgePulses) {
+        const pa = toPx(p.ax, p.ay);
+        const pb = toPx(p.bx, p.by);
+        const x = pa.x + (pb.x - pa.x) * p.t;
+        const y = pa.y + (pb.y - pa.y) * p.t;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 16);
+        g.addColorStop(0, hexToRgba(p.color, 0.85 * (1 - p.t * 0.4)));
+        g.addColorStop(1, hexToRgba(p.color, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawAnchors(time) {
+      const ribCount = engine.getRibbonCount();
+      const capRpx = engine.getAnchorCaptureRadius() * fieldScale;
+
+      for (const a of engine.anchors) {
+        const p = toPx(a.x, a.y);
+        const color = PALETTE[a.colorKey] || PALETTE.sage;
+        const breathe = 1 + Math.sin(time * 1.4 + a.id * 1.1) * 0.03;
+        const coreR = (10 + Math.min(4, (a.level - 1) * 0.45)) * breathe;
+        const xpRatio = Math.min(1, a.xp / Math.max(1, engine.getAnchorXpToNext(a.level)));
+
+        // Polish warmth halo (medium-term resonance!)
+        if (a.polish > 0.03 || a.pulse > 0.01) {
+          const haloR = coreR * (3.0 + a.pulse * 1.8);
+          const g = ctx.createRadialGradient(p.x, p.y, coreR * 0.5, p.x, p.y, haloR);
+          g.addColorStop(0, hexToRgba(color, 0.16 + a.polish * 0.16 + a.pulse * 0.25));
+          g.addColorStop(1, hexToRgba(color, 0));
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Gentle bank-invite ring when player carries motes
+        if (ribCount > 0) {
+          const inviteR = Math.max(coreR + 22, capRpx * 0.92);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, inviteR + Math.sin(time * 4 + a.id) * 2.5, 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba(color, 0.26);
+          ctx.lineWidth = 1.25;
+          ctx.setLineDash([4, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Permanent concentric rings (1 crisp ring per permanent level up to 6 visible!)
+        const visibleRings = Math.min(6, a.level);
+        for (let rIdx = 1; rIdx <= visibleRings; rIdx++) {
+          const rr = coreR + 6 + (rIdx - 1) * 5.2 + a.pulse * 4;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba(rIdx === visibleRings ? color : PALETTE.ink, rIdx === visibleRings ? 0.52 : 0.16);
+          ctx.lineWidth = rIdx === visibleRings ? 1.5 : 1.0;
+          ctx.stroke();
+        }
+
+        // XP progress arc around outer ring
+        const progR = coreR + 6 + (visibleRings - 1) * 5.2;
+        if (xpRatio > 0.02) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, progR + 3, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * xpRatio);
+          ctx.strokeStyle = hexToRgba(PALETTE.ochre, 0.78);
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+
+        // Node disc
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, coreR, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.bg;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+
+        // Inner solid dot
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, coreR * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        // Subtle tier label beneath high-level anchors
+        if (a.level > 1) {
+          ctx.font = '600 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = hexToRgba(PALETTE.ink, 0.52);
+          ctx.fillText(`R${a.level}`, p.x, p.y + progR + 14);
+        }
+      }
+    }
+
+    function drawFilaments() {
+      for (const f of engine.filaments) {
+        const color = PALETTE[f.colorKey] || PALETTE.slate;
+        const pts = f.beads.map((b) => ({ ...b, p: toPx(b.x, b.y) }));
+
+        // Draw elastic tether segments between unsnapped beads
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i];
+          const b = pts[i + 1];
+          if (a.snapped || b.snapped) continue;
+          ctx.beginPath();
+          ctx.moveTo(a.p.x, a.p.y);
+          const mx = (a.p.x + b.p.x) * 0.5;
+          const my = (a.p.y + b.p.y) * 0.5 + Math.sin(a.phase) * 3;
+          ctx.quadraticCurveTo(mx, my, b.p.x, b.p.y);
+          ctx.strokeStyle = hexToRgba(color, 0.48);
+          ctx.lineWidth = 1.6 + (f.tier - 1) * 0.35;
+          ctx.stroke();
+        }
+
+        // Draw beads
+        for (const b of pts) {
+          if (b.snapped) {
+            ctx.beginPath();
+            ctx.arc(b.p.x, b.p.y, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = hexToRgba(color, 0.16);
+            ctx.fill();
+            continue;
+          }
+
+          const r = 5.4 + (f.tier - 1) * 0.8;
+          // Halo
+          ctx.beginPath();
+          ctx.arc(b.p.x, b.p.y, r + 4, 0, Math.PI * 2);
+          ctx.fillStyle = hexToRgba(color, 0.14);
+          ctx.fill();
+
+          // Bead ring
+          ctx.beginPath();
+          ctx.arc(b.p.x, b.p.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#FAF9F6';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+
+          // Inner spark
+          ctx.beginPath();
+          ctx.arc(b.p.x, b.p.y, r * 0.42, 0, Math.PI * 2);
+          ctx.fillStyle = f.tier >= 2 ? PALETTE.ochre : color;
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawMotes() {
+      for (const m of engine.motes) {
+        const p = toPx(m.x, m.y);
+        const color = PALETTE[m.colorKey] || PALETTE.sage;
+        const r = m.size * (m.source === 'geode' ? 1.15 : 1);
+
+        // Soft aura
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = hexToRgba(color, m.source === 'geode' ? 0.22 : 0.13);
+        ctx.fill();
+
+        // Matte body
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        // Subtle highlight / geode rim
+        if (m.source === 'geode') {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = hexToRgba(PALETTE.ochre, 0.85);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(p.x - r * 0.28, p.y - r * 0.28, Math.max(1, r * 0.28), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 253, 248, 0.72)';
+        ctx.fill();
+      }
+    }
+
+    function drawPolygon(cx, cy, r, sides, rotation) {
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const ang = rotation + (i / sides) * Math.PI * 2;
+        const x = cx + Math.cos(ang) * r;
+        const y = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+
+    function drawGeodes(time) {
+      for (const g of engine.geodes) {
+        const p = toPx(g.x, g.y);
+        const r = Math.max(18, g.radius * fieldScale * 1.05);
+        const color = PALETTE[g.colorKey] || PALETTE.ochre;
+        const shake = g.hitFlash > 0 ? Math.sin(time * 65) * 3.5 * g.hitFlash : 0;
+        const cx = p.x + shake;
+        const cy = p.y;
+
+        // Ambient golden-stone halo
+        const hg = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 2.2);
+        hg.addColorStop(0, hexToRgba(color, 0.22 + g.hitFlash * 0.35));
+        hg.addColorStop(1, hexToRgba(color, 0));
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer charcoal-edged geometric shell
+        drawPolygon(cx, cy, r, g.sides, g.rotation);
+        ctx.fillStyle = hexToRgba(PALETTE.ink, 0.08 + g.hitFlash * 0.14);
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = hexToRgba(PALETTE.ink, 0.72);
+        ctx.stroke();
+
+        // Inner colored crystal core
+        drawPolygon(cx, cy, r * 0.68, g.sides, -g.rotation * 0.6 + 0.3);
+        ctx.fillStyle = hexToRgba(color, 0.36 + g.tier * 0.12);
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+
+        // Facet lines from center
+        ctx.strokeStyle = hexToRgba(PALETTE.ink, 0.18);
+        ctx.lineWidth = 1;
+        for (let i = 0; i < g.sides; i++) {
+          const ang = g.rotation + (i / g.sides) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+          ctx.stroke();
+        }
+
+        // Fractures after first pass!
+        if (g.cracks > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#FFFDF8';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          for (let k = 0; k < 3; k++) {
+            const ang = g.rotation + k * 2.15;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            const mx = cx + Math.cos(ang + 0.25) * r * 0.52;
+            const my = cy + Math.sin(ang + 0.25) * r * 0.52;
+            ctx.lineTo(mx, my);
+            ctx.lineTo(cx + Math.cos(ang) * r * 0.96, cy + Math.sin(ang) * r * 0.96);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Subtle Tier indicator dot(s) in center
+        ctx.fillStyle = '#FAF9F6';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.2 + g.tier * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawWisps() {
+      for (const w of engine.wisps) {
+        const p = toPx(w.x, w.y);
+        let tr = wispTrails.get(w.id);
+        if (!tr) {
+          tr = [];
+          wispTrails.set(w.id, tr);
+        }
+        tr.unshift({ x: p.x, y: p.y });
+        if (tr.length > 14) tr.pop();
+
+        const color = PALETTE[w.colorKey] || PALETTE.terracotta;
+        if (tr.length > 2) {
+          ctx.beginPath();
+          ctx.moveTo(tr[0].x, tr[0].y);
+          for (let i = 1; i < tr.length; i++) {
+            ctx.lineTo(tr[i].x, tr[i].y);
+          }
+          ctx.strokeStyle = hexToRgba(color, 0.30);
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, w.carrying > 0 ? 7.2 : 5.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(250, 249, 246, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      }
+    }
+
+    function drawRibbonWake(time) {
+      const ribCount = engine.getRibbonCount();
+      const sweepRpx = engine.getSweepRadius() * fieldScale;
+
+      // Update spring-physics trail nodes
+      ribbonTrail[0].x += (POINTER.x - ribbonTrail[0].x) * 0.42;
+      ribbonTrail[0].y += (POINTER.y - ribbonTrail[0].y) * 0.42;
+      for (let i = 1; i < TRAIL_LEN; i++) {
+        const prev = ribbonTrail[i - 1];
+        const curr = ribbonTrail[i];
+        curr.x += (prev.x - curr.x) * 0.36;
+        curr.y += (prev.y - curr.y) * 0.36;
+      }
+
+      // Tapered silk wake curve
+      if (ribCount > 0 || POINTER.active) {
+        const widthBase = ribCount > 0 ? Math.min(18, 4.5 + ribCount * 0.55) : 3.2;
+        for (let i = 0; i < TRAIL_LEN - 1; i++) {
+          const t = 1 - i / TRAIL_LEN;
+          const a = ribbonTrail[i];
+          const b = ribbonTrail[i + 1];
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = ribCount > 0
+            ? hexToRgba(PALETTE.ochre, t * (0.28 + Math.min(0.28, ribCount * 0.012)))
+            : hexToRgba(PALETTE.ink, t * 0.08);
+          ctx.lineWidth = widthBase * t;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      }
+
+      // Orbiting collected specks along the ribbon wake!
+      const specks = engine.ribbon;
+      const showCount = Math.min(specks.length, 32);
+      for (let i = 0; i < showCount; i++) {
+        const sp = specks[specks.length - 1 - i];
+        const nodeIdx = Math.min(TRAIL_LEN - 1, Math.floor((i / Math.max(1, showCount)) * (TRAIL_LEN - 2)) + 1);
+        const base = ribbonTrail[nodeIdx];
+        const swirl = time * 4.2 + i * 1.15;
+        const amp = (4 + (i % 4) * 3.2) * (1 - nodeIdx / (TRAIL_LEN * 1.35));
+        const sx = base.x + Math.cos(swirl) * amp;
+        const sy = base.y + Math.sin(swirl) * amp;
+        const color = PALETTE[sp.colorKey] || PALETTE.ochre;
+
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.1, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      // Translucent cursor sweep halo
+      if (POINTER.active || POINTER.down) {
+        const r = sweepRpx * (1 + POINTER.haloPulse * 0.14);
+        ctx.beginPath();
+        ctx.arc(POINTER.x, POINTER.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = ribCount > 0
+          ? hexToRgba(PALETTE.ochre, 0.075 + POINTER.haloPulse * 0.05)
+          : hexToRgba(PALETTE.sage, 0.055);
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = ribCount > 0
+          ? hexToRgba(PALETTE.ochre, 0.42)
+          : hexToRgba(PALETTE.sage, 0.28);
+        ctx.stroke();
+
+        // Compact floating Ribbon multiplier tag beside halo when carrying motes
+        if (ribCount > 0) {
+          const mult = engine.getRibbonMultiplier();
+          ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = hexToRgba(PALETTE.ink, 0.78);
+          ctx.fillText(`${mult.toFixed(1)}×`, POINTER.x + r + 8, POINTER.y + 4);
+        }
+      }
+    }
+
+    function drawEffects(dt) {
+      // Bank inward spiral arcs
+      for (let i = spirals.length - 1; i >= 0; i--) {
+        const s = spirals[i];
+        s.t += dt * 3.1;
+        if (s.t >= 1) {
+          spirals.splice(i, 1);
+          continue;
+        }
+        if (s.t < 0) continue;
+        const ease = 1 - Math.pow(1 - s.t, 3);
+        const dx = s.tx - s.sx;
+        const dy = s.ty - s.sy;
+        const dist = Math.hypot(dx, dy);
+        const nx = -dy / Math.max(1, dist);
+        const ny = dx / Math.max(1, dist);
+        const arc = Math.sin(s.t * Math.PI) * dist * 0.28 * s.angleOffset;
+        const x = s.sx + dx * ease + nx * arc;
+        const y = s.sy + dy * ease + ny * arc;
+        ctx.beginPath();
+        ctx.arc(x, y, 4.2 * (1 - s.t * 0.5), 0, Math.PI * 2);
+        ctx.fillStyle = hexToRgba(s.color, 1 - s.t * 0.4);
+        ctx.fill();
+      }
+
+      // Edge harmonic pulses
+      for (let i = edgePulses.length - 1; i >= 0; i--) {
+        edgePulses[i].t += dt * 2.1;
+        if (edgePulses[i].t >= 1) edgePulses.splice(i, 1);
+      }
+
+      // Ripples
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 6.5);
+        rp.alpha -= dt * 1.15;
+        if (rp.alpha <= 0.01) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.strokeStyle = hexToRgba(rp.color, rp.alpha);
+        ctx.lineWidth = rp.width;
+        ctx.stroke();
+      }
+
+      // Geode shatter shards
+      for (let i = shards.length - 1; i >= 0; i--) {
+        const sh = shards[i];
+        sh.life += dt;
+        if (sh.life >= sh.maxLife) {
+          shards.splice(i, 1);
+          continue;
+        }
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        const damp = Math.exp(-dt * 2.6);
+        sh.vx *= damp;
+        sh.vy *= damp;
+        sh.rot += sh.vr * dt;
+        const fade = 1 - sh.life / sh.maxLife;
+
+        ctx.save();
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.beginPath();
+        ctx.moveTo(sh.pts[0].x, sh.pts[0].y);
+        for (let k = 1; k < sh.pts.length; k++) ctx.lineTo(sh.pts[k].x, sh.pts[k].y);
+        ctx.closePath();
+        ctx.fillStyle = hexToRgba(sh.color, sh.alpha * fade);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating +Flow pops
+      for (let i = floatPops.length - 1; i >= 0; i--) {
+        const fp = floatPops[i];
+        fp.life += dt;
+        if (fp.life >= fp.maxLife) {
+          floatPops.splice(i, 1);
+          continue;
+        }
+        fp.y += fp.vy * dt;
+        fp.vy *= Math.exp(-dt * 1.8);
+        const t = fp.life / fp.maxLife;
+        const alpha = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;
+
+        ctx.save();
+        ctx.font = `600 ${Math.round(13.5 * fp.scale)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = hexToRgba(fp.color, Math.max(0, alpha));
+        ctx.fillText(fp.text, fp.x, fp.y);
+        ctx.restore();
+      }
+    }
+
+    // ---- Main 60fps Loop ----
+    let lastFrame = performance.now();
+    let hudAccum = 0;
+    let saveAccum = 0;
+
+    function frame(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+      lastFrame = now;
+
+      engine.tick(dt);
+      handleEngineEvents();
+
+      POINTER.haloPulse = Math.max(0, POINTER.haloPulse - dt * 2.8);
+
+      // Gentle auto-bank nudge if pointer hovers idle on a touch/mouse stop?
+      // Only auto-bank on long complete stillness when pointer isn't actively gliding
+      if (engine.getRibbonCount() > 0 && !POINTER.active && !POINTER.down) {
+        POINTER.idleHold += dt;
+        if (POINTER.idleHold > 1.8) {
+          engine.bankAtAnchor();
+          handleEngineEvents();
+          POINTER.idleHold = 0;
+        }
+      }
+
+      // Draw frame
+      ctx.clearRect(0, 0, viewW, viewH);
+      drawBackgroundGeometry(engine.time);
+      drawConstellationEdges();
+      drawFilaments();
+      drawMotes();
+      drawGeodes(engine.time);
+      drawWisps();
+      drawAnchors(engine.time);
+      drawRibbonWake(engine.time);
+      drawEffects(dt);
+
+      // Update HUD at calm ~10Hz
+      hudAccum += dt;
+      if (hudAccum >= 0.1) {
+        hudAccum = 0;
+        refreshHud();
+      }
+
+      // Autosave every 5s
+      saveAccum += dt;
+      if (saveAccum >= 5) {
+        saveAccum = 0;
+        saveState();
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    // ---- Save on Lifecycle Exit ----
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveState();
+    });
+    window.addEventListener('beforeunload', saveState);
+
+    // ---- Public Inspection Hook ----
+    window.__PROTO__ = {
+      engine,
+      getMetrics: () => engine.getMetrics(),
+      simulateOffline: (seconds) => triggerTimeWarp(seconds),
+    };
+
+    // ---- Initial Boot ----
+    refreshHud(true);
+    if (initialOfflineSummary) {
+      showReturnPill(formatReturnSummary(initialOfflineSummary), 5000);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
