@@ -1,4 +1,4 @@
-// Pure ES module simulation engine for Prototype 2: Loop Weave
+// Pure ES module simulation engine for Prototype 2: Loop Weave (Hex Board)
 // ZERO DOM dependencies — runs identically in Node.js and modern browsers.
 
 export const SHAPE_COUNT = 4;
@@ -6,6 +6,9 @@ export const SHAPE_NAMES = ['Circle', 'Square', 'Diamond', 'Triangle'];
 export const RESONANCE_MIN = 1.0;
 export const RESONANCE_MAX = 2.5;
 export const RESONANCE_HALF_LIFE_SEC = 6 * 3600; // ~6 hours
+
+export const BASE_COL_HEIGHTS = [4, 5, 6, 7, 6, 5, 4];     // 37-tile flat-top hex flower
+export const EXPANDED_COL_HEIGHTS = [5, 6, 7, 8, 7, 6, 5]; // 44-tile flat-top hex flower
 
 const BASE_PULSE_INTERVAL = 4.2; // seconds between visual idle pulses at level 0
 const BASE_RIPEN_TAU_SEC = 7.4 * 3600; // smooth multi-hour ripening curve (rich at 4h, richer at 8–12h)
@@ -71,9 +74,9 @@ const UPGRADE_DEFS = [
     costMult: 4.1,
     maxLevel: 6,
     describe: (lvl) => {
-      if (lvl === 0) return 'Expand grid 6×6 → 7×7';
+      if (lvl === 0) return 'Expand hex board 37 → 44 tiles';
       const bonus = Math.round(lvl * 22);
-      return `7×7 grid · +${bonus}% loop wave`;
+      return `44-tile hex · +${bonus}% loop wave`;
     },
   },
 ];
@@ -104,8 +107,7 @@ export function getTierUnitFlow(tier) {
   if (k <= 9) {
     return Math.pow(2.4, k - 1);
   }
-  const anchor = Math.pow(2.4, 8); // 1100.753...
-  // Smooth, strictly increasing continuation above Tier 9
+  const anchor = Math.pow(2.4, 8);
   const extra = k - 9;
   return anchor * (1 + 0.14 * Math.log1p(extra) + 0.015 * Math.min(extra, 40));
 }
@@ -131,20 +133,85 @@ export class GameEngine {
     this.bestChain = 0;
     this.elapsedSeconds = 0;
     this.pulseAccumulator = 0;
-    this.prismProgress = 0.25; // slight starter condensation progress
-    this.harmonicWeave = 0; // preserves absorbed tier energy so merges never lower Flow/hr
-    this.gridSize = 6;
+    this.prismProgress = 0.25;
+    this.harmonicWeave = 0;
+
     this.upgrades = {};
     for (const def of UPGRADE_DEFS) {
       this.upgrades[def.id] = 0;
     }
 
-    this.grid = this._buildStarterBoard();
+    this.colHeights = BASE_COL_HEIGHTS.slice();
+    this.gridSize = this.colHeights.length; // 7 columns
+    this.totalCells = this.colHeights.reduce((a, b) => a + b, 0);
+    this.cols = this._buildStarterBoard();
     this._recomputeMaxTier();
     return this;
   }
 
+  // ---- Hex Topology Helpers ----
+
+  inBounds(r, c) {
+    return c >= 0 && c < this.colHeights.length && r >= 0 && r < this.colHeights[c];
+  }
+
+  getTile(r, c) {
+    if (!this.inBounds(r, c)) return null;
+    return this.cols[c][r];
+  }
+
+  setTile(r, c, tile) {
+    if (!this.inBounds(r, c)) return;
+    this.cols[c][r] = tile;
+  }
+
+  forEachCell(fn) {
+    for (let c = 0; c < this.colHeights.length; c++) {
+      const h = this.colHeights[c];
+      for (let r = 0; r < h; r++) {
+        fn(this.cols[c][r], r, c);
+      }
+    }
+  }
+
+  getNeighbors(r, c) {
+    if (!this.inBounds(r, c)) return [];
+    const out = [];
+    const h = this.colHeights[c];
+    if (r > 0) out.push({ r: r - 1, c });
+    if (r + 1 < h) out.push({ r: r + 1, c });
+
+    for (const dc of [-1, 1]) {
+      const nc = c + dc;
+      if (nc < 0 || nc >= this.colHeights.length) continue;
+      const nh = this.colHeights[nc];
+      const delta = nh - h;
+      const nrList = delta === 1 ? [r, r + 1] : delta === -1 ? [r - 1, r] : [r];
+      for (const nr of nrList) {
+        if (nr >= 0 && nr < nh) out.push({ r: nr, c: nc });
+      }
+    }
+    return out;
+  }
+
+  isAdjacent(r1, c1, r2, c2) {
+    const nbs = this.getNeighbors(r1, c1);
+    for (const nb of nbs) {
+      if (nb.r === r2 && nb.c === c2) return true;
+    }
+    return false;
+  }
+
+  getTotalCells() {
+    return this.totalCells;
+  }
+
+  // ---- Serialization ----
+
   _hydrate(s) {
+    // Reject legacy square saves (version < 2) cleanly so returning users get the hex board
+    if (!s || s.version !== 2) return;
+
     this.rngState = typeof s.rngState === 'number' ? s.rngState >>> 0 : this.rngState;
     this.nextTileId = typeof s.nextTileId === 'number' && s.nextTileId > 0 ? Math.floor(s.nextTileId) : 1;
     this.flow = Math.max(0, finiteOr(s.flow, 0));
@@ -165,28 +232,30 @@ export class GameEngine {
       this.upgrades[def.id] = clamp(Math.floor(raw), 0, def.maxLevel);
     }
 
-    const expectedSize = this.upgrades.grid_expansion >= 1 ? 7 : 6;
-    this.gridSize = expectedSize;
+    const expectedHeights = this.upgrades.grid_expansion >= 1 ? EXPANDED_COL_HEIGHTS : BASE_COL_HEIGHTS;
+    this.colHeights = expectedHeights.slice();
+    this.gridSize = this.colHeights.length;
+    this.totalCells = this.colHeights.reduce((a, b) => a + b, 0);
 
-    if (Array.isArray(s.grid) && s.grid.length === expectedSize) {
+    if (Array.isArray(s.cols) && s.cols.length === expectedHeights.length) {
       let valid = true;
       const maxR = this.getMaxRipeness();
       const restored = [];
-      for (let r = 0; r < expectedSize; r++) {
-        if (!Array.isArray(s.grid[r]) || s.grid[r].length !== expectedSize) {
+      for (let c = 0; c < expectedHeights.length; c++) {
+        if (!Array.isArray(s.cols[c]) || s.cols[c].length !== expectedHeights[c]) {
           valid = false;
           break;
         }
-        const row = [];
-        for (let c = 0; c < expectedSize; c++) {
-          const t = s.grid[r][c];
+        const col = [];
+        for (let r = 0; r < expectedHeights[c]; r++) {
+          const t = s.cols[c][r];
           if (!t || typeof t !== 'object') {
             valid = false;
             break;
           }
           const id = typeof t.id === 'number' && t.id > 0 ? Math.floor(t.id) : this.nextTileId++;
           if (id >= this.nextTileId) this.nextTileId = id + 1;
-          row.push({
+          col.push({
             id,
             shape: clamp(Math.floor(finiteOr(t.shape, 0)), 0, SHAPE_COUNT - 1),
             tier: Math.max(1, Math.floor(finiteOr(t.tier, 1))),
@@ -196,10 +265,10 @@ export class GameEngine {
           });
         }
         if (!valid) break;
-        restored.push(row);
+        restored.push(col);
       }
       if (valid) {
-        this.grid = restored;
+        this.cols = restored;
       }
     }
 
@@ -209,7 +278,7 @@ export class GameEngine {
 
   serialize() {
     return {
-      version: 1,
+      version: 2,
       rngState: this.rngState,
       nextTileId: this.nextTileId,
       flow: this.flow,
@@ -224,10 +293,10 @@ export class GameEngine {
       pulseAccumulator: this.pulseAccumulator,
       prismProgress: this.prismProgress,
       harmonicWeave: this.harmonicWeave,
-      gridSize: this.gridSize,
+      colHeights: this.colHeights.slice(),
       upgrades: { ...this.upgrades },
-      grid: this.grid.map((row) =>
-        row.map((t) => ({
+      cols: this.cols.map((col) =>
+        col.map((t) => ({
           id: t.id,
           shape: t.shape,
           tier: t.tier,
@@ -251,44 +320,46 @@ export class GameEngine {
   }
 
   _buildStarterBoard() {
-    const N = this.gridSize;
-    // Curated balanced pattern ensuring immediate lush chains, one easy 2x2 Sage loop,
-    // and one nearby Prism Wildcard so the very first 30 seconds feel awesome.
-    const layout = [
-      [1, 1, 2, 3, 3, 0],
-      [2, 1, 2, 2, 0, 0],
-      [2, 3, 0, 0, 1, 2],
-      [3, 3, 0, 0, 1, 1],
-      [0, 2, 3, 1, 2, 3],
-      [0, 0, 3, 2, 2, 3],
+    // Column-major curated 37-tile layout ([4, 5, 6, 7, 6, 5, 4])
+    // Central 3-tile Sage Circle triangle: (2,2), (3,2), (3,3)
+    // Starter Prism Wildcard: (2,3) adjacent to the triangle and upper/right clusters!
+    const colShapes = [
+      [1, 1, 2, 3],          // col 0 (4)
+      [2, 1, 3, 3, 2],       // col 1 (5)
+      [3, 2, 0, 0, 1, 2],    // col 2 (6) -> (2,2)=0, (3,2)=0
+      [3, 1, 1, 0, 1, 1, 3], // col 3 (7) -> (2,3)=Prism, (3,3)=0
+      [2, 2, 1, 3, 3, 0],    // col 4 (6)
+      [0, 2, 2, 3, 0],       // col 5 (5)
+      [0, 3, 1, 2],          // col 6 (4)
     ];
-    const grid = [];
-    for (let r = 0; r < N; r++) {
-      const row = [];
-      for (let c = 0; c < N; c++) {
-        const shape = layout[r] && layout[r][c] !== undefined ? layout[r][c] : Math.floor(nextRand(this) * SHAPE_COUNT);
-        const isLoopTile = r >= 2 && r <= 3 && c >= 2 && c <= 3;
+
+    const cols = [];
+    for (let c = 0; c < this.colHeights.length; c++) {
+      const h = this.colHeights[c];
+      const col = [];
+      for (let r = 0; r < h; r++) {
+        const shape = colShapes[c][r];
+        const isLoopTile = (c === 2 && (r === 2 || r === 3)) || (c === 3 && r === 3);
         const starterRipe = isLoopTile ? 2.35 + nextRand(this) * 0.45 : 1.05 + nextRand(this) * 1.45;
-        const starterTier = (r === 2 && c === 2) || (r === 1 && c === 1) ? 2 : 1;
-        row.push(this._makeTile(shape, starterTier, starterRipe, false));
+        const starterTier = (c === 2 && r === 2) || (c === 1 && r === 1) ? 2 : 1;
+        col.push(this._makeTile(shape, starterTier, starterRipe, false));
       }
-      grid.push(row);
+      cols.push(col);
     }
-    // Place one friendly Prism Wildcard adjacent to both the loop and upper clusters
-    grid[1][3].prism = true;
-    grid[1][3].ripeness = 2.4;
-    return grid;
+    cols[3][2].prism = true;
+    cols[3][2].ripeness = 2.4;
+    return cols;
   }
 
   _recomputeMaxTier() {
     let m = this.maxTierSeen || 1;
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        if (this.grid[r][c].tier > m) m = this.grid[r][c].tier;
-      }
-    }
+    this.forEachCell((t) => {
+      if (t.tier > m) m = t.tier;
+    });
     this.maxTierSeen = m;
   }
+
+  // ---- Computed Parameters ----
 
   getMaxRipeness() {
     const lvl = this.upgrades.deep_ripening || 0;
@@ -335,11 +406,9 @@ export class GameEngine {
 
   getPrismCount() {
     let count = 0;
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        if (this.grid[r][c].prism) count++;
-      }
-    }
+    this.forEachCell((t) => {
+      if (t.prism) count++;
+    });
     return count;
   }
 
@@ -351,11 +420,9 @@ export class GameEngine {
 
   getRawBoardFlow() {
     let sum = this.harmonicWeave || 0;
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        sum += this.getTileFlow(this.grid[r][c]);
-      }
-    }
+    this.forEachCell((t) => {
+      sum += this.getTileFlow(t);
+    });
     return sum;
   }
 
@@ -375,27 +442,21 @@ export class GameEngine {
 
   getRipeRatio() {
     const maxR = this.getMaxRipeness();
-    const totalCells = this.gridSize * this.gridSize;
-    if (totalCells === 0 || maxR <= 0) return 0;
+    if (this.totalCells === 0 || maxR <= 0) return 0;
     let sum = 0;
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        sum += clamp(this.grid[r][c].ripeness / maxR, 0, 1);
-      }
-    }
-    return clamp(sum / totalCells, 0, 1);
+    this.forEachCell((t) => {
+      sum += clamp(t.ripeness / maxR, 0, 1);
+    });
+    return clamp(sum / this.totalCells, 0, 1);
   }
 
   getAverageRipeness() {
-    const totalCells = this.gridSize * this.gridSize;
-    if (totalCells === 0) return 0;
+    if (this.totalCells === 0) return 0;
     let sum = 0;
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        sum += this.grid[r][c].ripeness;
-      }
-    }
-    return sum / totalCells;
+    this.forEachCell((t) => {
+      sum += t.ripeness;
+    });
+    return sum / this.totalCells;
   }
 
   getMetrics() {
@@ -422,6 +483,8 @@ export class GameEngine {
       activeActions: this.activeActions,
     };
   }
+
+  // ---- Upgrades ----
 
   getUpgrades() {
     return UPGRADE_DEFS.map((def) => {
@@ -453,8 +516,8 @@ export class GameEngine {
     this.upgrades[id] = level + 1;
 
     let expanded = false;
-    if (id === 'grid_expansion' && level === 0 && this.gridSize === 6) {
-      this._expandGridToSeven();
+    if (id === 'grid_expansion' && level === 0 && this.totalCells === 37) {
+      this._expandBoard();
       expanded = true;
     }
 
@@ -462,57 +525,29 @@ export class GameEngine {
     return { ok: true, upgrade: updated, cost, expanded };
   }
 
-  _expandGridToSeven() {
-    const oldN = this.gridSize;
-    const newN = 7;
-    const newGrid = [];
-    for (let r = 0; r < newN; r++) {
-      const row = [];
-      for (let c = 0; c < newN; c++) {
-        if (r < oldN && c < oldN) {
-          row.push(this.grid[r][c]);
-        } else {
-          const shape = this._pickWeightedSpawnShape(newGrid, r, c);
-          row.push(this._makeTile(shape, this.getSpawnTier(), 0.75 + nextRand(this) * 0.65, false));
-        }
-      }
-      newGrid.push(row);
+  _expandBoard() {
+    // Grow [4,5,6,7,6,5,4] (37) -> [5,6,7,8,7,6,5] (44) by appending 1 ripe tile per column
+    this.colHeights = EXPANDED_COL_HEIGHTS.slice();
+    for (let c = 0; c < this.colHeights.length; c++) {
+      const r = this.colHeights[c] - 1;
+      const shape = this._pickReplacementShape(r, c);
+      this.cols[c].push(this._makeTile(shape, this.getSpawnTier(), 0.9 + nextRand(this) * 0.65, false));
     }
-    this.grid = newGrid;
-    this.gridSize = newN;
+    this.totalCells = this.colHeights.reduce((a, b) => a + b, 0);
     this._ensureValidMoves();
     this._recomputeMaxTier();
   }
 
-  _pickWeightedSpawnShape(partialGrid, r, c) {
-    // Lightly bias toward an adjacent shape (~28%) so chains & loops appear organically
-    const neighbors = [];
-    if (r > 0 && partialGrid[r - 1] && partialGrid[r - 1][c]) neighbors.push(partialGrid[r - 1][c].shape);
-    if (c > 0 && partialGrid[r] && partialGrid[r][c - 1]) neighbors.push(partialGrid[r][c - 1].shape);
-    if (neighbors.length > 0 && nextRand(this) < 0.28) {
-      return neighbors[Math.floor(nextRand(this) * neighbors.length)];
-    }
-    return Math.floor(nextRand(this) * SHAPE_COUNT);
-  }
-
   _pickReplacementShape(r, c) {
-    const N = this.gridSize;
-    const neighbors = [];
-    const dirs = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ];
-    for (const [dr, dc] of dirs) {
-      const nr = r + dr;
-      const nc = c + dc;
-      if (nr >= 0 && nr < N && nc >= 0 && nc < N && this.grid[nr] && this.grid[nr][nc]) {
-        neighbors.push(this.grid[nr][nc].shape);
-      }
+    const nbs = this.getNeighbors(r, c);
+    const shapes = [];
+    for (const nb of nbs) {
+      const t = this.getTile(nb.r, nb.c);
+      if (t && !t.prism) shapes.push(t.shape);
     }
-    if (neighbors.length > 0 && nextRand(this) < 0.26) {
-      return neighbors[Math.floor(nextRand(this) * neighbors.length)];
+    // Gentle 22% neighbor bias keeps hex boards lush with zero dead-ends
+    if (shapes.length > 0 && nextRand(this) < 0.22) {
+      return shapes[Math.floor(nextRand(this) * shapes.length)];
     }
     return Math.floor(nextRand(this) * SHAPE_COUNT);
   }
@@ -522,35 +557,24 @@ export class GameEngine {
     const maxR = this.getMaxRipeness();
     const rateMult = this.getRipeningRateMult();
     const baseTau = BASE_RIPEN_TAU_SEC / rateMult;
-    const N = this.gridSize;
 
-    // Gentle neighbor warmth: higher-tier neighbors ripen adjacent tiles slightly faster
-    const warmthBonus = [];
-    for (let r = 0; r < N; r++) {
-      const wRow = [];
-      for (let c = 0; c < N; c++) {
-        let bonus = 0;
-        if (r > 0) bonus += Math.max(0, this.grid[r - 1][c].tier - 1);
-        if (r < N - 1) bonus += Math.max(0, this.grid[r + 1][c].tier - 1);
-        if (c > 0) bonus += Math.max(0, this.grid[r][c - 1].tier - 1);
-        if (c < N - 1) bonus += Math.max(0, this.grid[r][c + 1].tier - 1);
-        // Bounded boost up to +45% from high-tier neighbors
-        wRow.push(1 + Math.min(0.45, bonus * 0.035));
+    const boosts = this.colHeights.map((h) => new Float32Array(h));
+    this.forEachCell((_, r, c) => {
+      let bonus = 0;
+      for (const nb of this.getNeighbors(r, c)) {
+        const nt = this.getTile(nb.r, nb.c);
+        if (nt) bonus += Math.max(0, nt.tier - 1);
       }
-      warmthBonus.push(wRow);
-    }
+      boosts[c][r] = 1 + Math.min(0.45, bonus * 0.025);
+    });
 
-    for (let r = 0; r < N; r++) {
-      for (let c = 0; c < N; c++) {
-        const tile = this.grid[r][c];
-        const tau = baseTau / warmthBonus[r][c];
-        const factor = 1 - Math.exp(-seconds / tau);
-        const target = maxR;
-        if (tile.ripeness < target) {
-          tile.ripeness = clamp(tile.ripeness + (target - tile.ripeness) * factor, 0, target);
-        }
+    this.forEachCell((tile, r, c) => {
+      const tau = baseTau / boosts[c][r];
+      const factor = 1 - Math.exp(-seconds / tau);
+      if (tile.ripeness < maxR) {
+        tile.ripeness = clamp(tile.ripeness + (maxR - tile.ripeness) * factor, 0, maxR);
       }
-    }
+    });
   }
 
   _condensePrisms(seconds) {
@@ -561,7 +585,6 @@ export class GameEngine {
     let currentPrisms = this.getPrismCount();
 
     if (currentPrisms >= maxPrisms) {
-      // Hold near ready so when the player uses a prism, the next condenses swiftly
       this.prismProgress = Math.min(0.95, this.prismProgress + seconds / (interval * 2));
       return condensed;
     }
@@ -570,18 +593,13 @@ export class GameEngine {
     while (this.prismProgress >= 1.0 && currentPrisms < maxPrisms) {
       this.prismProgress -= 1.0;
       const candidates = [];
-      for (let r = 0; r < this.gridSize; r++) {
-        for (let c = 0; c < this.gridSize; c++) {
-          if (!this.grid[r][c].prism) {
-            candidates.push({ r, c, ripe: this.grid[r][c].ripeness });
-          }
-        }
-      }
+      this.forEachCell((t, r, c) => {
+        if (!t.prism) candidates.push({ r, c, ripe: t.ripeness });
+      });
       if (candidates.length === 0) break;
-      // Favor riper tiles slightly so condensed prisms feel organically matured
       candidates.sort((a, b) => b.ripe - a.ripe + (nextRand(this) - 0.5) * 0.8);
       const pick = candidates[Math.floor(nextRand(this) * Math.min(candidates.length, 6))];
-      const tile = this.grid[pick.r][pick.c];
+      const tile = this.getTile(pick.r, pick.c);
       tile.prism = true;
       tile.ripeness = Math.max(tile.ripeness, 1.5);
       currentPrisms++;
@@ -597,7 +615,6 @@ export class GameEngine {
     const dt = Math.max(0, finiteOr(dtSeconds, 0));
     if (dt === 0) return { flowGained: 0, pulsed: false, condensed: [] };
 
-    // Real-time idle progression matches analytical offline math identically
     const res0 = this.resonance;
     const decayFactor = Math.pow(0.5, dt / RESONANCE_HALF_LIFE_SEC);
     const res1 = RESONANCE_MIN + (res0 - RESONANCE_MIN) * decayFactor;
@@ -644,7 +661,6 @@ export class GameEngine {
     const ripeBefore = this.getRipeRatio();
     const resBefore = this.resonance;
 
-    // Exact analytical Resonance decay & average
     const decayFactor = Math.pow(0.5, sec / RESONANCE_HALF_LIFE_SEC);
     const resAfter = RESONANCE_MIN + (resBefore - RESONANCE_MIN) * decayFactor;
     const avgRes =
@@ -657,10 +673,7 @@ export class GameEngine {
     this.resonance = clamp(resAfter, RESONANCE_MIN, RESONANCE_MAX);
     this.elapsedSeconds += sec;
 
-    // Smooth multi-hour ripening up to deep overripe ceiling
     this._ripenAll(sec);
-
-    // Prism condensation over the offline stretch
     const condensedTiles = this._condensePrisms(sec);
 
     return {
@@ -675,12 +688,7 @@ export class GameEngine {
     };
   }
 
-  // ---- Chain / Loop Validation ----
-
-  getTile(r, c) {
-    if (r < 0 || c < 0 || r >= this.gridSize || c >= this.gridSize) return null;
-    return this.grid[r][c];
-  }
+  // ---- Chain / Loop Validation (6-way Hex, 3+ tile loops!) ----
 
   getChainShape(chain) {
     for (const pt of chain) {
@@ -711,22 +719,20 @@ export class GameEngine {
       }
     }
 
-    // Orthogonal adjacency check
-    const dist = Math.abs(last.r - r) + Math.abs(last.c - c);
-    if (dist !== 1) {
+    // 6-way hex adjacency
+    if (!this.isAdjacent(last.r, last.c, r, c)) {
       return { ok: false, action: 'reject' };
     }
 
-    // Check if closing a Loop (revisiting index <= chain.length - 4)
+    // Close a Loop (3+ tile triangle, diamond, ring, or larger cycle!)
     const existingIdx = chain.findIndex((p) => p.r === r && p.c === c);
     if (existingIdx !== -1) {
-      if (existingIdx <= chain.length - 4) {
+      if (existingIdx <= chain.length - 3) {
         return { ok: true, action: 'loop', loopStartIndex: existingIdx };
       }
       return { ok: false, action: 'reject' };
     }
 
-    // Matching shape or Prism wildcard
     const chainShape = this.getChainShape(chain);
     if (chainShape === null || target.prism || target.shape === chainShape) {
       return { ok: true, action: 'append' };
@@ -736,17 +742,12 @@ export class GameEngine {
   }
 
   _harvestValueForTile(tile, ripenessTaken) {
-    // Base flow unit per tile harvest scales gently with the board's current flowPerHour.
-    // Fresh/unripe chains stay snappy and rewarding, while multi-hour ripeness unlocks
-    // dramatically richer bursts (so 4h -> 8h -> 12h rises smoothly and chill play shines).
-    const tileShare = this.getBaseFlowPerHour() / Math.max(24, this.gridSize * this.gridSize);
-    const baseBurstSeconds = 3.6;
+    const tileShare = this.getBaseFlowPerHour() / Math.max(28, this.totalCells);
+    const baseBurstSeconds = 2.6;
     const basePerTile = tileShare * (baseBurstSeconds / 3600) * 14;
 
     const r = Math.max(0, ripenessTaken);
-    const ripeMult = 1 + Math.pow(r, 1.42) * 7.2 + (r > 3.0 ? (r - 3.0) * 4.8 : 0);
-
-    // Subtle tier sparkle without destabilizing the 7-day curve
+    const ripeMult = 1 + Math.pow(r, 1.42) * 6.4 + (r > 3.0 ? (r - 3.0) * 4.4 : 0);
     const tierSparkle = 1 + Math.min(1.6, Math.log2(tile.tier) * 0.18);
 
     return basePerTile * ripeMult * tierSparkle;
@@ -754,16 +755,15 @@ export class GameEngine {
 
   /**
    * Commit a chain of coordinates [{r, c}, ...].
-   * If `loopClosed` is true (or last coord repeats an index <= len - 4), triggers a full-board Loop Wave!
+   * On a hex grid, loops can be closed with 3+ mutually adjacent tiles (triangle, diamond, ring, ...).
    */
   commitChain(chainCoords, loopClosedFlag = false) {
     if (!Array.isArray(chainCoords) || chainCoords.length < 2) {
       return { ok: false, reason: 'too_short' };
     }
 
-    // Validate path integrity
     let loopStartIndex = -1;
-    let effectiveChain = [];
+    const effectiveChain = [];
     for (let i = 0; i < chainCoords.length; i++) {
       const pt = chainCoords[i];
       if (!pt || !this.getTile(pt.r, pt.c)) return { ok: false, reason: 'invalid_coord' };
@@ -783,11 +783,11 @@ export class GameEngine {
     }
 
     let isLoop = loopStartIndex !== -1;
-    if (!isLoop && loopClosedFlag && effectiveChain.length >= 4) {
+    if (!isLoop && loopClosedFlag && effectiveChain.length >= 3) {
       const last = effectiveChain[effectiveChain.length - 1];
-      for (let i = 0; i <= effectiveChain.length - 4; i++) {
+      for (let i = 0; i <= effectiveChain.length - 3; i++) {
         const cand = effectiveChain[i];
-        if (Math.abs(cand.r - last.r) + Math.abs(cand.c - last.c) === 1) {
+        if (this.isAdjacent(cand.r, cand.c, last.r, last.c)) {
           isLoop = true;
           loopStartIndex = i;
           break;
@@ -796,18 +796,14 @@ export class GameEngine {
     }
 
     const rawBefore = this.getRawBoardFlow();
-    const N = this.gridSize;
     const len = effectiveChain.length;
-    const chainTiles = effectiveChain.map((p) => this.grid[p.r][p.c]);
+    const chainTiles = effectiveChain.map((p) => this.getTile(p.r, p.c));
     let targetShape = this.getChainShape(effectiveChain);
     if (targetShape === null) {
-      // All-prism chain picks the most abundant shape on the board
       const counts = [0, 0, 0, 0];
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          if (!this.grid[r][c].prism) counts[this.grid[r][c].shape]++;
-        }
-      }
+      this.forEachCell((t) => {
+        if (!t.prism) counts[t.shape]++;
+      });
       targetShape = counts.indexOf(Math.max(...counts));
     }
 
@@ -828,51 +824,42 @@ export class GameEngine {
     if (isLoop) {
       // ---- LOOP WAVE ----
       const loopWaveMult = this.getLoopWaveMult();
-      const lengthMult = 1 + Math.min(1.6, (len - 4) * 0.16);
-      const loopBonusMult = 1.65 * loopWaveMult * lengthMult;
+      const lengthMult = 1 + Math.min(1.6, Math.max(0, len - 3) * 0.20);
+      const loopBonusMult = 1.25 * loopWaveMult * lengthMult;
 
-      // Harvest ripeness from ALL tiles of targetShape + all Prisms across the board!
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          const tile = this.grid[r][c];
-          if (tile.shape === targetShape || tile.prism) {
-            const taken = tile.ripeness;
-            const val = this._harvestValueForTile(tile, taken) * loopBonusMult;
-            rawHarvestSum += val;
-            totalRipeHarvested += taken;
-            tile.ripeness = 0;
-            harvestedTiles.push({ r, c, id: tile.id, shape: tile.shape, prism: tile.prism, ripeness: taken, value: val });
-          } else {
-            // Soft echo bonus from neighbors adjacent to any matching tile
-            let adjMatch = false;
-            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-            for (const [dr, dc] of dirs) {
-              const nt = this.getTile(r + dr, c + dc);
-              if (nt && (nt.shape === targetShape || nt.prism)) {
-                adjMatch = true;
-                break;
-              }
-            }
-            if (adjMatch && tile.ripeness > 0.1) {
-              const echoVal = this._harvestValueForTile(tile, tile.ripeness) * 0.22 * loopWaveMult;
-              rawHarvestSum += echoVal;
-              // Don't drain neighbor halos — serene echo gift!
+      this.forEachCell((tile, r, c) => {
+        if (tile.shape === targetShape || tile.prism) {
+          const taken = tile.ripeness;
+          const val = this._harvestValueForTile(tile, taken) * loopBonusMult;
+          rawHarvestSum += val;
+          totalRipeHarvested += taken;
+          tile.ripeness = 0;
+          harvestedTiles.push({ r, c, id: tile.id, shape: tile.shape, prism: tile.prism, ripeness: taken, value: val });
+        } else {
+          let adjMatch = false;
+          for (const nb of this.getNeighbors(r, c)) {
+            const nt = this.getTile(nb.r, nb.c);
+            if (nt && (nt.shape === targetShape || nt.prism)) {
+              adjMatch = true;
+              break;
             }
           }
+          if (adjMatch && tile.ripeness > 0.1) {
+            rawHarvestSum += this._harvestValueForTile(tile, tile.ripeness) * 0.18 * loopWaveMult;
+          }
         }
-      }
+      });
 
-      // Preserve/elevate 2 tiles (anchor stays at maxTierInChain + boost; second elevates +1!)
+      // Elevate 2 tiles in the loop (anchor + second tile) and clear the rest so new hexes drop in!
       const anchorPt = effectiveChain[effectiveChain.length - 1];
-      const anchorTile = this.grid[anchorPt.r][anchorPt.c];
+      const anchorTile = this.getTile(anchorPt.r, anchorPt.c);
       const boost = len >= 6 ? 2 : 1;
       const oldAnchorTier = anchorTile.tier;
       anchorTile.tier = Math.max(anchorTile.tier + 1, maxTierInChain + boost);
       anchorTile.prism = false;
-      anchorTile.ripeness = 0.25; // tiny glowing after-ripeness
+      anchorTile.ripeness = 0.25;
       elevatedTiles.push({ r: anchorPt.r, c: anchorPt.c, id: anchorTile.id, oldTier: oldAnchorTier, newTier: anchorTile.tier });
 
-      // Second elevated tile: pick another tile in the loop (prefer highest remaining tier)
       let secondPt = effectiveChain[Math.max(0, loopStartIndex)];
       if (secondPt.r === anchorPt.r && secondPt.c === anchorPt.c) {
         secondPt = effectiveChain[Math.floor(len / 2)];
@@ -880,24 +867,20 @@ export class GameEngine {
       if (secondPt.r === anchorPt.r && secondPt.c === anchorPt.c) {
         secondPt = effectiveChain[0];
       }
-      const secondTile = this.grid[secondPt.r][secondPt.c];
+      const secondTile = this.getTile(secondPt.r, secondPt.c);
       const oldSecondTier = secondTile.tier;
       secondTile.tier = Math.max(secondTile.tier + 1, Math.min(maxTierInChain, secondTile.tier + 1));
       secondTile.prism = false;
       secondTile.ripeness = 0.15;
       elevatedTiles.push({ r: secondPt.r, c: secondPt.c, id: secondTile.id, oldTier: oldSecondTier, newTier: secondTile.tier });
 
-      // Remove remaining tiles inside the traced loop so fresh tiles cascade down
       for (const pt of effectiveChain) {
         const isKeep =
           (pt.r === anchorPt.r && pt.c === anchorPt.c) || (pt.r === secondPt.r && pt.c === secondPt.c);
-        if (!isKeep) {
-          removedSet.add(`${pt.r},${pt.c}`);
-        }
+        if (!isKeep) removedSet.add(`${pt.r},${pt.c}`);
       }
 
-      // Warm Harmonic Tempo (Resonance) generously on a loop!
-      const resBoost = 0.26 + Math.min(0.18, len * 0.02) + prismsUsed * 0.08;
+      const resBoost = 0.16 + Math.min(0.18, len * 0.025) + prismsUsed * 0.07;
       this.resonance = clamp(this.resonance + resBoost, RESONANCE_MIN, RESONANCE_MAX);
       this.loopsClosed++;
     } else {
@@ -907,20 +890,16 @@ export class GameEngine {
 
       for (let i = 0; i < len; i++) {
         const pt = effectiveChain[i];
-        const tile = this.grid[pt.r][pt.c];
+        const tile = this.getTile(pt.r, pt.c);
         const taken = tile.ripeness;
         const val = this._harvestValueForTile(tile, taken) * comboMult;
         rawHarvestSum += val;
         totalRipeHarvested += taken;
         harvestedTiles.push({ r: pt.r, c: pt.c, id: tile.id, shape: tile.shape, prism: tile.prism, ripeness: taken, value: val });
-
-        if (i < len - 1) {
-          removedSet.add(`${pt.r},${pt.c}`);
-        }
+        if (i < len - 1) removedSet.add(`${pt.r},${pt.c}`);
       }
 
-      // Elevate final tile — strictly preserves & boosts highest tier in chain!
-      const anchorTile = this.grid[anchorPt.r][anchorPt.c];
+      const anchorTile = this.getTile(anchorPt.r, anchorPt.c);
       const boost = len >= 6 ? 2 : 1;
       const oldTier = anchorTile.tier;
       anchorTile.tier = Math.max(anchorTile.tier + 1, maxTierInChain + boost);
@@ -928,8 +907,7 @@ export class GameEngine {
       anchorTile.ripeness = 0.1;
       elevatedTiles.push({ r: anchorPt.r, c: anchorPt.c, id: anchorTile.id, oldTier, newTier: anchorTile.tier });
 
-      // Warm Resonance softly
-      const resBoost = 0.055 + Math.min(0.14, len * 0.015) + prismsUsed * 0.06;
+      const resBoost = 0.045 + Math.min(0.12, len * 0.012) + prismsUsed * 0.05;
       this.resonance = clamp(this.resonance + resBoost, RESONANCE_MIN, RESONANCE_MAX);
     }
 
@@ -940,22 +918,21 @@ export class GameEngine {
     this.prismsUsed += prismsUsed;
     if (len > this.bestChain) this.bestChain = len;
 
-    // Also add tiny active Prism progress so active play feels organically connected
     this.prismProgress = Math.min(
       0.99,
-      this.prismProgress + (isLoop ? 0.08 : 0.012) * (1 + (this.upgrades.prism_seed || 0) * 0.12)
+      this.prismProgress + (isLoop ? 0.06 : 0.012) * (1 + (this.upgrades.prism_seed || 0) * 0.12)
     );
 
-    // Apply gravity drops & spawn fresh tiles at top of affected columns
     const removedTiles = [];
     for (const key of removedSet) {
       const [rStr, cStr] = key.split(',');
-      removedTiles.push({ r: Number(rStr), c: Number(cStr), id: this.grid[Number(rStr)][Number(cStr)].id });
+      const r = Number(rStr);
+      const c = Number(cStr);
+      removedTiles.push({ r, c, id: this.getTile(r, c).id });
     }
     const drops = this._applyGravityAndRefill(removedSet);
 
-    // Strict no-angst invariant: if merging high-tier tapered tiles or consuming a Prism
-    // would reduce raw board Flow, preserve the delta inside harmonicWeave.
+    // Strict no-angst invariant: never reduce raw board Flow on any merge/loop
     const rawAfter = this.getRawBoardFlow();
     if (rawAfter < rawBefore) {
       this.harmonicWeave += rawBefore - rawAfter;
@@ -982,32 +959,29 @@ export class GameEngine {
   }
 
   _applyGravityAndRefill(removedSet) {
-    const N = this.gridSize;
     const drops = [];
-    for (let c = 0; c < N; c++) {
+    for (let c = 0; c < this.colHeights.length; c++) {
+      const h = this.colHeights[c];
       const surviving = [];
-      for (let r = N - 1; r >= 0; r--) {
+      for (let r = h - 1; r >= 0; r--) {
         if (!removedSet.has(`${r},${c}`)) {
-          surviving.push({ tile: this.grid[r][c], fromRow: r });
+          surviving.push({ tile: this.cols[c][r], fromRow: r });
         }
       }
-      const missingCount = N - surviving.length;
-      // Place surviving tiles from bottom up
+      const missingCount = h - surviving.length;
       for (let i = 0; i < surviving.length; i++) {
-        const destRow = N - 1 - i;
+        const destRow = h - 1 - i;
         const { tile, fromRow } = surviving[i];
-        this.grid[destRow][c] = tile;
+        this.cols[c][destRow] = tile;
         if (fromRow !== destRow) {
           drops.push({ id: tile.id, fromRow, toRow: destRow, col: c, isNew: false });
         }
       }
-      // Spawn new tiles at the top
       for (let i = 0; i < missingCount; i++) {
         const destRow = missingCount - 1 - i;
         const shape = this._pickReplacementShape(destRow, c);
-        // Tiny baseline ripeness so freshly dropped tiles glow gently immediately
         const tile = this._makeTile(shape, this.getSpawnTier(), 0.04 + nextRand(this) * 0.08, false);
-        this.grid[destRow][c] = tile;
+        this.cols[c][destRow] = tile;
         drops.push({ id: tile.id, fromRow: -1 - i, toRow: destRow, col: c, isNew: true });
       }
     }
@@ -1016,112 +990,94 @@ export class GameEngine {
 
   _ensureValidMoves() {
     if (this.findValidChain(2)) return false;
-    // Gently nudge one random tile to match an orthogonal neighbor
-    const N = this.gridSize;
-    const r = Math.floor(nextRand(this) * N);
-    const c = Math.floor(nextRand(this) * N);
-    const nr = r > 0 ? r - 1 : r + 1;
-    this.grid[r][c].shape = this.grid[nr][c].shape;
+    const c = Math.floor(nextRand(this) * this.colHeights.length);
+    const r = Math.floor(nextRand(this) * this.colHeights[c]);
+    const nbs = this.getNeighbors(r, c);
+    if (nbs.length > 0) {
+      const nb = nbs[0];
+      this.cols[c][r].shape = this.cols[nb.c][nb.r].shape;
+    }
     return true;
   }
 
-  // ---- Chain / Loop Discovery Helpers (for UI hints, tests & simulateActiveSeconds) ----
+  // ---- Chain / Loop Discovery Helpers ----
 
   findLoopOpportunity() {
-    const N = this.gridSize;
-    // Search for any clean 2x2 matching (or prism-assisted) square loop
-    for (let r = 0; r < N - 1; r++) {
-      for (let c = 0; c < N - 1; c++) {
-        const corners = [
-          { r, c },
-          { r, c: c + 1 },
-          { r: r + 1, c: c + 1 },
-          { r: r + 1, c },
-        ];
-        const tiles = corners.map((p) => this.grid[p.r][p.c]);
-        let shape = null;
-        let ok = true;
-        let ripeSum = 0;
-        let prisms = 0;
-        for (const t of tiles) {
-          ripeSum += t.ripeness;
-          if (t.prism) {
-            prisms++;
-            continue;
-          }
-          if (shape === null) shape = t.shape;
-          else if (t.shape !== shape) {
-            ok = false;
-            break;
-          }
-        }
-        if (ok) {
-          return { coords: corners, isLoop: true, shape: shape === null ? 0 : shape, ripeSum, prisms };
+    // Search for any clean 3-tile hex triangle loop (A-B-C all mutually adjacent)
+    const match = (t, sh) => t.prism || sh === null || t.shape === sh;
+    let found = null;
+    this.forEachCell((ta, ra, ca) => {
+      if (found) return;
+      const nbsA = this.getNeighbors(ra, ca);
+      for (const b of nbsA) {
+        if (b.c < ca || (b.c === ca && b.r <= ra)) continue;
+        const tb = this.getTile(b.r, b.c);
+        if (!ta.prism && !tb.prism && ta.shape !== tb.shape) continue;
+        const sh = !ta.prism ? ta.shape : !tb.prism ? tb.shape : null;
+        for (const c of this.getNeighbors(b.r, b.c)) {
+          if (c.c < b.c || (c.c === b.c && c.r <= b.r)) continue;
+          if (!this.isAdjacent(ra, ca, c.r, c.c)) continue;
+          const tc = this.getTile(c.r, c.c);
+          if (!match(tc, sh)) continue;
+          const finalShape = sh !== null ? sh : tc.prism ? 0 : tc.shape;
+          const ripeSum = ta.ripeness + tb.ripeness + tc.ripeness;
+          const prisms = (ta.prism ? 1 : 0) + (tb.prism ? 1 : 0) + (tc.prism ? 1 : 0);
+          found = {
+            coords: [{ r: ra, c: ca }, b, c],
+            isLoop: true,
+            shape: finalShape,
+            ripeSum,
+            prisms,
+          };
+          return;
         }
       }
-    }
-    return null;
+    });
+    return found;
   }
 
   findValidChain(minLen = 2, maxLen = 8) {
-    const N = this.gridSize;
-    const dirs = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ];
     let best = null;
     let bestScore = -1;
 
-    // Sample a good set of starts (full scan is tiny for 6x6/7x7!)
-    for (let r = 0; r < N; r++) {
-      for (let c = 0; c < N; c++) {
-        const startTile = this.grid[r][c];
-        const chain = [{ r, c }];
-        let curR = r;
-        let curC = c;
-        const visited = new Set([`${r},${c}`]);
-        let shape = startTile.prism ? null : startTile.shape;
-        let score = startTile.ripeness + (startTile.prism ? 2.5 : 0);
+    this.forEachCell((startTile, r, c) => {
+      const chain = [{ r, c }];
+      let curR = r;
+      let curC = c;
+      const visited = new Set([`${r},${c}`]);
+      let shape = startTile.prism ? null : startTile.shape;
+      let score = startTile.ripeness + (startTile.prism ? 2.5 : 0);
 
-        while (chain.length < maxLen) {
-          let nextCandidates = [];
-          for (const [dr, dc] of dirs) {
-            const nr = curR + dr;
-            const nc = curC + dc;
-            if (nr < 0 || nc < 0 || nr >= N || nc >= N) continue;
-            if (visited.has(`${nr},${nc}`)) continue;
-            const nt = this.grid[nr][nc];
-            if (shape === null || nt.prism || nt.shape === shape) {
-              const candScore = nt.ripeness + (nt.prism ? 2.5 : 0) + nextRand(this) * 0.25;
-              nextCandidates.push({ r: nr, c: nc, tile: nt, candScore });
-            }
+      while (chain.length < maxLen) {
+        const nextCandidates = [];
+        for (const nb of this.getNeighbors(curR, curC)) {
+          const key = `${nb.r},${nb.c}`;
+          if (visited.has(key)) continue;
+          const nt = this.getTile(nb.r, nb.c);
+          if (shape === null || nt.prism || nt.shape === shape) {
+            const candScore = nt.ripeness + (nt.prism ? 2.5 : 0) + nextRand(this) * 0.25;
+            nextCandidates.push({ r: nb.r, c: nb.c, tile: nt, candScore });
           }
-          if (nextCandidates.length === 0) break;
-          nextCandidates.sort((a, b) => b.candScore - a.candScore);
-          const pick = nextCandidates[0];
-          if (shape === null && !pick.tile.prism) shape = pick.tile.shape;
-          chain.push({ r: pick.r, c: pick.c });
-          visited.add(`${pick.r},${pick.c}`);
-          score += pick.tile.ripeness + 0.6 + (pick.tile.prism ? 2.2 : 0);
-          curR = pick.r;
-          curC = pick.c;
         }
-
-        if (chain.length >= minLen && score > bestScore) {
-          bestScore = score;
-          best = { coords: chain, isLoop: false, shape: shape === null ? 0 : shape, score };
-        }
+        if (nextCandidates.length === 0) break;
+        nextCandidates.sort((a, b) => b.candScore - a.candScore);
+        const pick = nextCandidates[0];
+        if (shape === null && !pick.tile.prism) shape = pick.tile.shape;
+        chain.push({ r: pick.r, c: pick.c });
+        visited.add(`${pick.r},${pick.c}`);
+        score += pick.tile.ripeness + 0.6 + (pick.tile.prism ? 2.2 : 0);
+        curR = pick.r;
+        curC = pick.c;
       }
-    }
+
+      if (chain.length >= minLen && score > bestScore) {
+        bestScore = score;
+        best = { coords: chain, isLoop: false, shape: shape === null ? 0 : shape, score };
+      }
+    });
     return best;
   }
 
-  /**
-   * Simulates a relaxed human playing actively for `seconds`
-   * (casual pace: ~1 action every 1.3–1.9s) using the engine's real chain/loop actions.
-   */
   simulateActiveSeconds(seconds) {
     const totalSec = Math.max(0, finiteOr(seconds, 0));
     let remaining = totalSec;
@@ -1131,7 +1087,7 @@ export class GameEngine {
     let flowFromTicks = 0;
 
     while (remaining > 0) {
-      const pace = 1.3 + nextRand(this) * 0.6; // 1.3s - 1.9s relaxed human cadence
+      const pace = 1.3 + nextRand(this) * 0.6;
       const step = Math.min(remaining, pace);
       const tRes = this.tick(step);
       flowFromTicks += tRes.flowGained;
@@ -1140,7 +1096,7 @@ export class GameEngine {
       if (remaining < 0.05 && totalSec >= 1.2 && actions > 0) break;
 
       const loopOpp = this.findLoopOpportunity();
-      if (loopOpp && nextRand(this) < 0.65) {
+      if (loopOpp && nextRand(this) < 0.55) {
         const res = this.commitChain(loopOpp.coords, true);
         if (res.ok) {
           actions++;

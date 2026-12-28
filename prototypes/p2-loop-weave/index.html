@@ -515,16 +515,36 @@
       }
     }
 
-    @media (max-width: 480px) {
+    @media (max-width: 600px) {
       body {
-        padding: 8px 10px 12px;
+        padding: 8px 10px calc(18px + env(safe-area-inset-bottom));
         gap: 8px;
       }
       header.hud {
         padding: 7px 10px;
+        gap: 8px;
       }
       .stats {
-        justify-content: flex-start;
+        order: 3;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .stat {
+        min-width: 0;
+        padding: 3px 5px;
+        align-items: center;
+      }
+      .stat.primary {
+        min-width: 0;
+      }
+      .stat-label {
+        font-size: 8.5px;
+        letter-spacing: 0.04em;
+      }
+      .stat-value {
+        font-size: 11.5px;
       }
     }
   </style>
@@ -580,13 +600,13 @@
       <div class="canvas-frame" id="canvas-frame">
         <canvas id="board" width="520" height="520" aria-label="Loop Weave grid"></canvas>
       </div>
-      <div class="micro-hint" id="micro-hint">Trace matching adjacent shapes · close a 4+ loop for a full-board wave</div>
+      <div class="micro-hint" id="micro-hint">Drag across matching hexes · close a 3+ loop for a full-board wave · drag through Prisms as wildcards</div>
     </main>
 
     <aside class="upgrade-dock" aria-label="Upgrades">
       <div class="dock-header">
         <span class="dock-title">Upgrades</span>
-        <span class="dock-sub">Click when dark to buy</span>
+        <span class="dock-sub">Click when dark to upgrade</span>
       </div>
       <section class="upgrades" id="upgrades" aria-label="Upgrade buttons"></section>
     </aside>
@@ -601,7 +621,7 @@
       <button class="warp-btn" type="button" data-warp="28800">+8h</button>
       <button class="warp-btn danger" type="button" id="btn-reset">Reset</button>
     </div>
-    <span class="meta-readout" id="m-meta">6&times;6 &middot; Peak T1 &middot; 0 loops</span>
+    <span class="meta-readout" id="m-meta">37 hexes &middot; Peak T1 &middot; 0 loops</span>
   </footer>
 
   <div class="return-pill" id="return-pill" role="status" aria-live="polite"></div>
@@ -609,7 +629,7 @@
   <script type="module">
     import { GameEngine } from './sim.js';
 
-    const SAVE_KEY = 'idleplay_p2';
+    const SAVE_KEY = 'idleplay_p2_hex';
     const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
     const SHAPE_COLORS = ['#6B9080', '#C97B63', '#D4A359', '#5B7C99'];
     const SHAPE_SOFT = [
@@ -813,13 +833,16 @@
     let hintLoop = null;
     let returnPillTimer = null;
 
+    const SQRT3 = Math.sqrt(3);
+    let hexR = 34;
+
     function layoutCanvas() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const stacked = vw <= 920;
-      const reservedVertical = stacked ? 340 : 190;
+      const reservedVertical = stacked ? 310 : 190;
       const maxByHeight = Math.max(280, vh - reservedVertical);
-      const maxByWidth = stacked ? Math.min(520, vw - 36) : Math.min(540, vw - 350);
+      const maxByWidth = stacked ? Math.min(520, vw - 28) : Math.min(540, vw - 350);
       viewSize = Math.floor(Math.min(maxByHeight, maxByWidth));
       dpr = Math.min(2, window.devicePixelRatio || 1);
 
@@ -828,28 +851,56 @@
       canvas.width = Math.round(viewSize * dpr);
       canvas.height = Math.round(viewSize * dpr);
 
-      const N = engine.gridSize;
-      boardPad = Math.max(12, Math.round(viewSize * 0.036));
-      cellSize = (viewSize - boardPad * 2) / N;
+      const maxRows = Math.max(...engine.colHeights);
+      boardPad = Math.max(10, Math.round(viewSize * 0.032));
+      const hexRByW = (viewSize - boardPad * 2) / 11;
+      const hexRByH = (viewSize - boardPad * 2) / (maxRows * SQRT3);
+      hexR = Math.min(hexRByW, hexRByH);
+      cellSize = hexR * SQRT3;
 
       // Keep existing tile visuals smoothly aligned on resize / expand
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          const tile = engine.grid[r][c];
-          const vis = getOrCreateVisual(tile, r, c);
-          vis.targetX = c;
-          vis.targetY = r;
-          vis.x = vis.x === undefined ? c : vis.x;
-          vis.y = vis.y === undefined ? r : vis.y;
-        }
-      }
+      engine.forEachCell((tile, r, c) => {
+        const vis = getOrCreateVisual(tile, r, c);
+        vis.targetX = c;
+        vis.targetY = r;
+        vis.x = vis.x === undefined ? c : vis.x;
+        vis.y = vis.y === undefined ? r : vis.y;
+      });
     }
 
     function cellCenter(r, c) {
+      const h = engine.colHeights[c] || 4;
+      const midC = (engine.colHeights.length - 1) / 2;
       return {
-        x: boardPad + (c + 0.5) * cellSize,
-        y: boardPad + (r + 0.5) * cellSize,
+        x: viewSize / 2 + (c - midC) * (1.5 * hexR),
+        y: viewSize / 2 + (r - (h - 1) / 2) * (SQRT3 * hexR),
       };
+    }
+
+    function hexToPixel(colFloat, rowFloat, colHeightsRef = engine.colHeights) {
+      const cIdx = clampCol(Math.round(colFloat));
+      const h = colHeightsRef[cIdx] || 4;
+      const midC = (colHeightsRef.length - 1) / 2;
+      return {
+        x: viewSize / 2 + (colFloat - midC) * (1.5 * hexR),
+        y: viewSize / 2 + (rowFloat - (h - 1) / 2) * (SQRT3 * hexR),
+      };
+    }
+
+    function clampCol(c) {
+      return Math.max(0, Math.min(engine.colHeights.length - 1, c));
+    }
+
+    function traceHexPath(ctx, cx, cy, rad) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i; // flat-top orientation
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
     }
 
     function getOrCreateVisual(tile, r, c, startRow = r) {
@@ -875,21 +926,17 @@
 
     function syncVisualsImmediate() {
       const liveIds = new Set();
-      const N = engine.gridSize;
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          const tile = engine.grid[r][c];
-          liveIds.add(tile.id);
-          const vis = getOrCreateVisual(tile, r, c, r);
-          vis.x = c;
-          vis.y = r;
-          vis.vy = 0;
-          vis.sx = 1;
-          vis.sy = 1;
-          vis.scale = 1;
-          vis.ripeDisp = tile.ripeness;
-        }
-      }
+      engine.forEachCell((tile, r, c) => {
+        liveIds.add(tile.id);
+        const vis = getOrCreateVisual(tile, r, c, r);
+        vis.x = c;
+        vis.y = r;
+        vis.vy = 0;
+        vis.sx = 1;
+        vis.sy = 1;
+        vis.scale = 1;
+        vis.ripeDisp = tile.ripeness;
+      });
       for (const id of tileVisuals.keys()) {
         if (!liveIds.has(id)) tileVisuals.delete(id);
       }
@@ -1077,38 +1124,35 @@
     }
 
     function findStartCell(x, y) {
-      const c = Math.floor((x - boardPad) / cellSize);
-      const r = Math.floor((y - boardPad) / cellSize);
-      if (r < 0 || c < 0 || r >= engine.gridSize || c >= engine.gridSize) return null;
-      return { r, c };
+      let best = null;
+      let bestDist = hexR * 0.92;
+      engine.forEachCell((_, r, c) => {
+        const cc = cellCenter(r, c);
+        const d = Math.hypot(x - cc.x, y - cc.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { r, c };
+        }
+      });
+      return best;
     }
 
     function evaluateDragStep(x, y) {
       if (!dragging || chain.length === 0) return;
 
       const last = chain[chain.length - 1];
-      const N = engine.gridSize;
-      const hitRadius = cellSize * 0.62;
-
-      // Build candidate orthogonal neighbors (plus backtrack & loop close)
-      const dirs = [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ];
+      const hitRadius = hexR * 0.88;
 
       let bestCand = null;
       let bestDist = hitRadius;
 
-      // If loop is currently closed, let pointer stay locked on the closing tile,
-      // or gently un-close if dragged back off it toward the last tile in the chain
+      // If loop is currently closed, lock gently on the closing tile, or un-close if pulled back toward last
       if (loopClosed && loopStartIndex >= 0 && chain[loopStartIndex]) {
         const closePt = cellCenter(chain[loopStartIndex].r, chain[loopStartIndex].c);
         const lastPt = cellCenter(last.r, last.c);
         const distClose = Math.hypot(x - closePt.x, y - closePt.y);
         const distLast = Math.hypot(x - lastPt.x, y - lastPt.y);
-        if (distClose > cellSize * 0.72 && distLast < cellSize * 0.52) {
+        if (distClose > hexR * 1.05 && distLast < hexR * 0.72) {
           loopClosed = false;
           loopStartIndex = -1;
           frameEl.classList.remove('loop-active');
@@ -1117,23 +1161,19 @@
         return;
       }
 
-      for (const [dr, dc] of dirs) {
-        const nr = last.r + dr;
-        const nc = last.c + dc;
-        if (nr < 0 || nc < 0 || nr >= N || nc >= N) continue;
+      const lastCenter = cellCenter(last.r, last.c);
+      const distToLast = Math.hypot(x - lastCenter.x, y - lastCenter.y);
 
-        const center = cellCenter(nr, nc);
-        const dist = Math.hypot(x - center.x, y - center.y);
-        if (dist > bestDist) continue;
+      for (const nb of engine.getNeighbors(last.r, last.c)) {
+        const center = cellCenter(nb.r, nb.c);
+        const d = Math.hypot(x - center.x, y - center.y);
+        if (d > bestDist) continue;
 
-        const check = engine.canExtendChain(chain, nr, nc);
+        const check = engine.canExtendChain(chain, nb.r, nb.c);
         if (check.ok) {
-          // Slight hysteresis so diagonal slip stays glued smoothly to the best tile
-          const lastCenter = cellCenter(last.r, last.c);
-          const distToLast = Math.hypot(x - lastCenter.x, y - lastCenter.y);
-          if (dist < distToLast * 1.18 || dist < cellSize * 0.44) {
-            bestDist = dist;
-            bestCand = { r: nr, c: nc, action: check.action, loopStartIndex: check.loopStartIndex };
+          if (d < distToLast * 1.2 || d < hexR * 0.65) {
+            bestDist = d;
+            bestCand = { r: nb.r, c: nb.c, action: check.action, loopStartIndex: check.loopStartIndex };
           }
         }
       }
@@ -1165,7 +1205,7 @@
 
     function stepAlongPointer(prevX, prevY, nextX, nextY) {
       const dist = Math.hypot(nextX - prevX, nextY - prevY);
-      const steps = Math.max(1, Math.min(8, Math.ceil(dist / (cellSize * 0.28))));
+      const steps = Math.max(1, Math.min(8, Math.ceil(dist / (hexR * 0.36))));
       for (let i = 1; i <= steps; i++) {
         const t = i / steps;
         evaluateDragStep(prevX + (nextX - prevX) * t, prevY + (nextY - prevY) * t);
@@ -1227,7 +1267,18 @@
       loopClosed = false;
       loopStartIndex = -1;
 
-      if (submitted.length < 2) return;
+      if (submitted.length < 2) {
+        // Gentle self-explanatory feedback when tapping a Prism wildcard
+        if (submitted.length === 1) {
+          const t = engine.getTile(submitted[0].r, submitted[0].c);
+          if (t && t.prism) {
+            const cc = cellCenter(submitted[0].r, submitted[0].c);
+            spawnRipple(cc.x, cc.y, '#D4A359', hexR * 1.45, 0.72, 2.5);
+            showReturnPill('Prism wildcard · drag through it to bridge matching shapes', 3200);
+          }
+        }
+        return;
+      }
 
       const coordsForCommit = wasLoop ? [...submitted, submitted[savedLoopStart]] : submitted;
       const res = engine.commitChain(coordsForCommit, wasLoop);
@@ -1292,9 +1343,8 @@
 
       // Spring drop setup for shifted & spawned tiles
       const liveIds = new Set();
-      const N = engine.gridSize;
       for (const d of res.drops) {
-        const tile = engine.grid[d.toRow][d.col];
+        const tile = engine.getTile(d.toRow, d.col);
         if (!tile) continue;
         const vis = getOrCreateVisual(tile, d.toRow, d.col, d.fromRow);
         vis.x = d.col;
@@ -1302,11 +1352,7 @@
         vis.vy = d.isNew ? 1.5 : 0.8;
         vis.scale = d.isNew ? 0.72 : 1.0;
       }
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          liveIds.add(engine.grid[r][c].id);
-        }
-      }
+      engine.forEachCell((tile) => liveIds.add(tile.id));
       for (const id of tileVisuals.keys()) {
         if (!liveIds.has(id)) tileVisuals.delete(id);
       }
@@ -1333,7 +1379,7 @@
       mRes.textContent = `${m.resonanceMult.toFixed(2)}\u00d7`;
       mRipe.textContent = `${Math.round(m.ripeRatio * 100)}%`;
       mPrisms.textContent = `${engine.getPrismCount()}`;
-      mMeta.textContent = `${engine.gridSize}\u00d7${engine.gridSize} · Peak T${engine.maxTierSeen} · ${engine.loopsClosed} loop${engine.loopsClosed === 1 ? '' : 's'}`;
+      mMeta.textContent = `${engine.totalCells} hexes · Peak T${engine.maxTierSeen} · ${engine.loopsClosed} loop${engine.loopsClosed === 1 ? '' : 's'}`;
     }
 
     const upgradeRefs = new Map();
@@ -1378,7 +1424,7 @@
               age: 0,
               duration: 0.85,
             });
-            showReturnPill('Grid expanded · 6×6 → 7×7', 3000);
+            showReturnPill('Hex board expanded · 37 → 44 hexes', 3000);
           } else {
             spawnRipple(viewSize / 2, viewSize / 2, accent, viewSize * 0.45, 0.55, 2.0);
           }
@@ -1410,7 +1456,7 @@
         ref.effect.textContent = u.effectText;
         const pct = maxed ? 100 : Math.max(0, Math.min(100, (engine.flow / Math.max(1, u.cost)) * 100));
         ref.fill.style.width = `${pct.toFixed(1)}%`;
-        ref.cost.textContent = maxed ? 'Maxed' : u.affordable ? `Buy · ${fmtInt(u.cost)}` : `${fmtInt(u.cost)} Flow`;
+        ref.cost.textContent = maxed ? 'Maxed' : u.affordable ? fmtInt(u.cost) : `${fmtInt(u.cost)} Flow`;
       }
     }
 
@@ -1472,7 +1518,7 @@
       layoutCanvas();
       syncVisualsImmediate();
       hintLoop = engine.findLoopOpportunity();
-      hintEl.textContent = 'Trace matching adjacent shapes · close a 4+ loop for a full-board wave';
+      hintEl.textContent = 'Drag across matching hexes · close a 3+ loop for a full-board wave · drag through Prisms as wildcards';
       lastUpgradeSig = '';
       updateHUD();
       renderUpgrades();
@@ -1493,30 +1539,31 @@
       // Real-time idle tick
       const tRes = engine.tick(dt);
       if (tRes.pulsed) {
-        // Trigger subtle calm wave pulses on a handful of resting tiles
-        const N = engine.gridSize;
-        for (let r = 0; r < N; r++) {
-          for (let c = 0; c < N; c++) {
-            const tile = engine.grid[r][c];
-            if ((r + c + Math.floor(globalTime)) % 3 === 0 || tile.tier >= 3 || tile.prism) {
-              const vis = tileVisuals.get(tile.id);
-              if (vis) vis.idlePulse = 1.0;
-            }
+        engine.forEachCell((tile, r, c) => {
+          if ((r + c + Math.floor(globalTime)) % 3 === 0 || tile.tier >= 3 || tile.prism) {
+            const vis = tileVisuals.get(tile.id);
+            if (vis) vis.idlePulse = 1.0;
           }
-        }
+        });
       }
       if (tRes.condensed && tRes.condensed.length > 0) {
         for (const ct of tRes.condensed) {
           const vis = tileVisuals.get(ct.id);
           if (vis) vis.condenseFlash = 1.0;
           const cc = cellCenter(ct.r, ct.c);
-          spawnRipple(cc.x, cc.y, '#D4A359', cellSize * 0.9, 0.8, 2.2);
+          spawnRipple(cc.x, cc.y, '#D4A359', hexR * 1.4, 0.8, 2.2);
         }
       }
 
-      // Update board spring physics
-      const N = engine.gridSize;
       const chainShape = dragging ? engine.getChainShape(chain) : null;
+      const tipAdjPrisms = new Set();
+      if (dragging && chain.length > 0) {
+        const tip = chain[chain.length - 1];
+        for (const nb of engine.getNeighbors(tip.r, tip.c)) {
+          const nt = engine.getTile(nb.r, nb.c);
+          if (nt && nt.prism) tipAdjPrisms.add(`${nb.r},${nb.c}`);
+        }
+      }
 
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -1525,29 +1572,35 @@
       ctx.fillStyle = '#FAF9F6';
       ctx.fillRect(0, 0, viewSize, viewSize);
 
-      // Subtle stone-paper grid cells
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          const cx = boardPad + c * cellSize;
-          const cy = boardPad + r * cellSize;
-          const pad = Math.max(3, cellSize * 0.055);
-          const w = cellSize - pad * 2;
-          const rr = Math.max(8, cellSize * 0.14);
+      // Subtle flat-top stone-paper hex cells
+      engine.forEachCell((tile, r, c) => {
+        const cc = cellCenter(r, c);
+        const highlightLoopMatch =
+          dragging && loopClosed && (chainShape === null || tile.prism || tile.shape === chainShape);
 
-          const tile = engine.grid[r][c];
-          const highlightLoopMatch =
-            dragging && loopClosed && (chainShape === null || tile.prism || tile.shape === chainShape);
-
-          ctx.beginPath();
-          ctx.roundRect(cx + pad, cy + pad, w, w, rr);
-          if (highlightLoopMatch) {
-            ctx.fillStyle = SHAPE_SOFT[chainShape === null ? tile.shape : chainShape];
-          } else {
-            ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(42, 41, 39, 0.022)' : 'rgba(42, 41, 39, 0.036)';
-          }
-          ctx.fill();
+        traceHexPath(ctx, cc.x, cc.y, hexR * 0.93);
+        if (highlightLoopMatch) {
+          ctx.fillStyle = SHAPE_SOFT[chainShape === null ? tile.shape : chainShape];
+        } else {
+          ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(42, 41, 39, 0.024)' : 'rgba(42, 41, 39, 0.040)';
         }
-      }
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(42, 41, 39, 0.05)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Soft pulsing invitation ring on any Prism adjacent to the active chain tip!
+        if (!loopClosed && tipAdjPrisms.has(`${r},${c}`)) {
+          const wv = 0.5 + 0.5 * Math.sin(globalTime * 6.0);
+          ctx.save();
+          traceHexPath(ctx, cc.x, cc.y, hexR * 0.89);
+          ctx.strokeStyle = chainShape !== null ? SHAPE_COLORS[chainShape] : '#D4A359';
+          ctx.lineWidth = 2.2;
+          ctx.globalAlpha = 0.28 + wv * 0.42;
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
 
       // Gentle board wash on Loop close / wave
       if (boardFlash.alpha > 0.002) {
@@ -1658,9 +1711,7 @@
 
       // Render tiles with spring gravity, squash-on-land, ripeness halos & tier rings
       const inChainSet = new Set(chain.map((p) => `${p.r},${p.c}`));
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          const tile = engine.grid[r][c];
+      engine.forEachCell((tile, r, c) => {
           const vis = getOrCreateVisual(tile, r, c, r);
 
           // Spring gravity drop
@@ -1687,9 +1738,10 @@
           if (vis.condenseFlash > 0) vis.condenseFlash = Math.max(0, vis.condenseFlash - dt * 1.3);
           if (vis.idlePulse > 0) vis.idlePulse = Math.max(0, vis.idlePulse - dt * 0.9);
 
-          const cx = boardPad + (vis.x + 0.5) * cellSize;
-          const cy = boardPad + (vis.y + 0.5) * cellSize;
-          const baseRad = cellSize * 0.275;
+          const pos = hexToPixel(vis.x, vis.y);
+          const cx = pos.x;
+          const cy = pos.y;
+          const baseRad = hexR * 0.45;
           const color = tile.prism ? '#D4A359' : SHAPE_COLORS[tile.shape];
           const isSelected = dragging && inChainSet.has(`${r},${c}`);
           const isDimmed =
@@ -1824,8 +1876,7 @@
           }
 
           ctx.restore();
-        }
-      }
+      });
 
       // Arcing harvest particles
       for (let i = particles.length - 1; i >= 0; i--) {
