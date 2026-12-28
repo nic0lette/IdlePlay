@@ -264,50 +264,205 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* ---- Sleek Side Upgrade Dock ---- */
+    /* ---- Sleek Side 3-Tab Upgrade Dock ---- */
     aside.upgrade-dock {
-      width: 276px;
+      width: 292px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 7px;
     }
 
-    .dock-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      padding: 0 3px;
+    .dock-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding: 3px;
+      background: rgba(42, 41, 39, 0.055);
+      border: 1px solid var(--line);
+      border-radius: 11px;
     }
 
-    .dock-title {
-      font-size: 11px;
+    .dock-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-family: inherit;
+      font-size: 11.5px;
       font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .dock-tab:hover {
       color: var(--ink-soft);
     }
 
-    .dock-sub {
-      font-size: 11px;
-      color: var(--muted);
+    .dock-tab.active {
+      background: var(--surface-hover);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(42, 41, 39, 0.08);
     }
 
-    section.upgrades {
+    .tab-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ochre);
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .tab-dot.visible {
+      display: inline-block;
+    }
+
+    .tab-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    .bulk-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      gap: 8px;
+    }
+
+    .bulk-label {
+      font-size: 10.5px;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .bulk-toggle {
+      display: inline-flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 8px;
+      background: rgba(42, 41, 39, 0.055);
+      border: 1px solid var(--line);
+    }
+
+    .bulk-btn {
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+
+    .bulk-btn.active {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    .cycle-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cycle-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cycle-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cycle-shards {
+      font-size: 11px;
+      font-weight: 600;
+      color: #8E6A2A;
+      background: rgba(212, 163, 89, 0.16);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cycle-meta {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .cycle-action {
+      width: 100%;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: rgba(42, 41, 39, 0.05);
+      color: var(--muted);
+      cursor: default;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .cycle-action.ready {
+      background: var(--ink);
+      color: var(--surface);
+      border-color: var(--ink);
+      cursor: pointer;
+    }
+
+    .cycle-action.ready:hover {
+      background: #1C1B19;
+    }
+
+    .cycle-action.confirming {
+      background: var(--terracotta);
+      border-color: var(--terracotta);
+      color: #FFFFFF;
+    }
+
+    section.upgrades,
+    .upgrades {
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
     .up-card {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 6px;
+      gap: 4px;
       text-align: left;
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 8px 11px;
+      border-radius: 11px;
       border: 1px solid var(--line);
       background: var(--surface);
       color: var(--ink);
@@ -315,6 +470,11 @@
       transition: transform 140ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
       font-family: inherit;
       box-shadow: var(--shadow-sm);
+    }
+
+    .up-card.compact {
+      padding: 6.5px 10px;
+      gap: 3px;
     }
 
     .up-card:disabled {
@@ -326,13 +486,13 @@
     .up-card.affordable {
       background: #FFFFFF;
       border-color: rgba(42, 41, 39, 0.28);
-      box-shadow: 0 4px 14px rgba(42, 41, 39, 0.07);
+      box-shadow: 0 4px 12px rgba(42, 41, 39, 0.065);
     }
 
     .up-card.affordable:hover {
       transform: translateY(-1px);
       border-color: var(--ink);
-      box-shadow: 0 7px 18px rgba(42, 41, 39, 0.11);
+      box-shadow: 0 6px 16px rgba(42, 41, 39, 0.10);
     }
 
     .up-card.affordable:active {
@@ -361,7 +521,7 @@
     }
 
     .up-name {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       letter-spacing: -0.01em;
       color: var(--ink);
@@ -371,33 +531,36 @@
     }
 
     .up-lvl {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       color: var(--muted);
       background: rgba(42, 41, 39, 0.05);
-      padding: 1px 7px;
+      padding: 1px 6.5px;
       border-radius: 999px;
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
     }
 
     .up-effect {
-      font-size: 11px;
-      line-height: 1.3;
+      font-size: 10.5px;
+      line-height: 1.25;
       color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .up-bottom {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-top: 2px;
+      gap: 8px;
+      margin-top: 1px;
     }
 
     .up-track {
       flex: 1 1 auto;
-      height: 4px;
+      height: 3.5px;
       border-radius: 999px;
       background: rgba(42, 41, 39, 0.08);
       overflow: hidden;
@@ -414,9 +577,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 999px;
       background: rgba(42, 41, 39, 0.06);
       color: var(--ink-soft);
@@ -428,6 +591,14 @@
     .up-card.affordable .up-cost {
       background: var(--ink);
       color: var(--surface);
+    }
+
+    .shape-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      text-align: center;
+      padding: 2px 6px;
+      line-height: 1.35;
     }
 
     /* ---- Bottom Time-Warp Bar ---- */
@@ -499,12 +670,9 @@
         width: 100%;
         max-width: 560px;
       }
-      section.upgrades {
+      .upgrades {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      section.upgrades .up-card:last-child {
-        grid-column: span 2;
       }
       .stat {
         min-width: 60px;
@@ -600,15 +768,47 @@
       <div class="canvas-frame" id="canvas-frame">
         <canvas id="board" width="520" height="520" aria-label="Loop Weave grid"></canvas>
       </div>
-      <div class="micro-hint" id="micro-hint">Drag across matching hexes · close a 3+ loop for a full-board wave · drag through Prisms as wildcards</div>
+      <div class="micro-hint" id="micro-hint">Drag matching hexes · close 3+ loop for a wave · idle gravity drifts shapes together</div>
     </main>
 
     <aside class="upgrade-dock" aria-label="Upgrades">
-      <div class="dock-header">
-        <span class="dock-title">Upgrades</span>
-        <span class="dock-sub">Click when dark to upgrade</span>
+      <nav class="dock-tabs" role="tablist" aria-label="Upgrade tabs">
+        <button class="dock-tab active" type="button" role="tab" aria-selected="true" data-tab="board">Board</button>
+        <button class="dock-tab" type="button" role="tab" aria-selected="false" data-tab="shapes">Shapes</button>
+        <button class="dock-tab" type="button" role="tab" aria-selected="false" data-tab="cycle">
+          Cycle<span class="tab-dot" id="cycle-dot"></span>
+        </button>
+      </nav>
+
+      <div class="tab-panel" id="panel-board" role="tabpanel">
+        <section class="upgrades" id="upgrades" aria-label="Board upgrades"></section>
       </div>
-      <section class="upgrades" id="upgrades" aria-label="Upgrade buttons"></section>
+
+      <div class="tab-panel" id="panel-shapes" role="tabpanel" hidden>
+        <div class="bulk-row">
+          <span class="bulk-label">Milestones double Flow</span>
+          <div class="bulk-toggle" role="group" aria-label="Level amount">
+            <button class="bulk-btn active" type="button" data-bulk="1">&times;1</button>
+            <button class="bulk-btn" type="button" data-bulk="10">&times;10</button>
+            <button class="bulk-btn" type="button" data-bulk="max">Max</button>
+          </div>
+        </div>
+        <section class="upgrades" id="shape-upgrades" aria-label="Shape levels"></section>
+        <p class="shape-note">Unlimited levels scale all Flow alongside Prestige Cycles — board tiles stay clean at T1–T10.</p>
+      </div>
+
+      <div class="tab-panel" id="panel-cycle" role="tabpanel" hidden>
+        <div class="cycle-card" id="cycle-card">
+          <div class="cycle-top">
+            <span class="cycle-title" id="cycle-title">Cycle 1</span>
+            <span class="cycle-shards" id="cycle-shards">0 Shards</span>
+          </div>
+          <div class="cycle-meta" id="cycle-meta">Reach 8.0K Cycle Flow to claim your first Shard.</div>
+          <div class="up-track"><div class="up-fill" id="cycle-fill" style="background:#D4A359"></div></div>
+          <button class="cycle-action" type="button" id="btn-prestige" disabled>Next Shard at 8.0K</button>
+        </div>
+        <section class="upgrades" id="prestige-upgrades" aria-label="Permanent Shard upgrades"></section>
+      </div>
     </aside>
   </div>
 
@@ -621,13 +821,13 @@
       <button class="warp-btn" type="button" data-warp="28800">+8h</button>
       <button class="warp-btn danger" type="button" id="btn-reset">Reset</button>
     </div>
-    <span class="meta-readout" id="m-meta">37 hexes &middot; Peak T1 &middot; 0 loops</span>
+    <span class="meta-readout" id="m-meta">37 hexes &middot; 0% clustered &middot; Peak T1 &middot; Cycle 1</span>
   </footer>
 
   <div class="return-pill" id="return-pill" role="status" aria-live="polite"></div>
 
   <script type="module">
-    import { GameEngine } from './sim.js';
+    import { GameEngine, MAX_TILE_TIER } from './sim.js';
 
     const SAVE_KEY = 'idleplay_p2_hex';
     const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
@@ -640,28 +840,46 @@
     ];
     const UPGRADE_ACCENTS = {
       spawn_tier: '#6B9080',
+      gravity_pull: '#8E7C68',
       deep_ripening: '#D4A359',
       pulse_tempo: '#5B7C99',
       prism_seed: '#2A2927',
       grid_expansion: '#C97B63',
     };
+    const PRESTIGE_ACCENTS = {
+      p_flow: '#6B9080',
+      p_gravity: '#8E7C68',
+      p_anchors: '#5B7C99',
+      p_shards: '#D4A359',
+      p_crown: '#C99A3B',
+      p_loop: '#C97B63',
+    };
+    const BIG_SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd'];
 
     // ---- Number Formatting ----
+    function fmtBig(n, decimals = 2) {
+      const abs = Math.abs(n);
+      const tier = Math.floor(Math.log10(abs) / 3);
+      if (tier < BIG_SUFFIXES.length) {
+        const scaled = n / Math.pow(10, tier * 3);
+        const d = Math.abs(scaled) >= 100 ? 1 : decimals;
+        return scaled.toFixed(d).replace(/\.0+$/, '').replace(/(\.\d)0$/, '$1') + BIG_SUFFIXES[tier];
+      }
+      return n.toExponential(2);
+    }
+
     function fmt(n) {
       if (!Number.isFinite(n)) return '0';
       const abs = Math.abs(n);
-      if (abs >= 1e9) return (n / 1e9).toFixed(2) + 'B';
-      if (abs >= 1e6) return (n / 1e6).toFixed(2) + 'M';
-      if (abs >= 1e4) return (n / 1e3).toFixed(1) + 'K';
+      if (abs >= 1e3) return fmtBig(n, abs >= 1e6 ? 2 : 1);
       if (abs >= 100) return Math.round(n).toLocaleString();
-      if (abs >= 10) return n.toFixed(1);
       return n.toFixed(1);
     }
 
     function fmtInt(n) {
       if (!Number.isFinite(n)) return '0';
-      if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + 'M';
-      if (Math.abs(n) >= 1e4) return (n / 1e3).toFixed(1) + 'K';
+      const abs = Math.abs(n);
+      if (abs >= 1e4) return fmtBig(n, 2);
       return Math.round(n).toLocaleString();
     }
 
@@ -918,10 +1136,25 @@
           ripeDisp: tile.ripeness,
           idlePulse: 0,
           lastLanding: 0,
+          drifting: false,
         };
         tileVisuals.set(tile.id, vis);
       }
       return vis;
+    }
+
+    function applyDriftedVisuals(driftedTiles) {
+      if (!Array.isArray(driftedTiles) || driftedTiles.length === 0) return;
+      for (const d of driftedTiles) {
+        const vis = tileVisuals.get(d.id);
+        if (!vis) continue;
+        vis.x = d.fromC;
+        vis.y = d.fromR;
+        vis.vy = 0;
+        vis.drifting = true;
+        const fromPx = cellCenter(d.fromR, d.fromC);
+        spawnRipple(fromPx.x, fromPx.y, 'rgba(142, 124, 104, 0.55)', hexR * 0.85, 0.55, 1.4);
+      }
     }
 
     function syncVisualsImmediate() {
@@ -936,6 +1169,7 @@
         vis.sy = 1;
         vis.scale = 1;
         vis.ripeDisp = tile.ripeness;
+        vis.drifting = false;
       });
       for (const id of tileVisuals.keys()) {
         if (!liveIds.has(id)) tileVisuals.delete(id);
@@ -956,6 +1190,10 @@
       const parts = [`Returned (+${fmtDuration(off.seconds)})`, `+${fmt(off.flowGained)} Flow`];
       const ripePct = Math.round((off.ripeAfter - off.ripeBefore) * 100);
       if (ripePct >= 2) parts.push(`+${ripePct}% ripe`);
+      if (off.swapsDone > 0) parts.push(`${off.swapsDone} drifted`);
+      if (off.cohesionAfter != null && off.swapsDone > 0) {
+        parts.push(`${Math.round(off.cohesionAfter * 100)}% clustered`);
+      }
       if (off.prismsCondensed > 0) parts.push(`+${off.prismsCondensed} Prism${off.prismsCondensed > 1 ? 's' : ''}`);
       return parts.join(' · ');
     }
@@ -1111,6 +1349,32 @@
       ctx.closePath();
       ctx.fillStyle = '#F5F3EE';
       ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCrown(ctx, cx, cy, rad) {
+      const w = rad * 0.62;
+      const h = rad * 0.44;
+      const y = cy + rad * 0.04;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - w, y + h * 0.65);
+      ctx.lineTo(cx - w * 1.08, y - h * 0.55);
+      ctx.lineTo(cx - w * 0.40, y - h * 0.05);
+      ctx.lineTo(cx, y - h * 0.92);
+      ctx.lineTo(cx + w * 0.40, y - h * 0.05);
+      ctx.lineTo(cx + w * 1.08, y - h * 0.55);
+      ctx.lineTo(cx + w, y + h * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = '#FAF9F6';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(42, 41, 39, 0.25)';
+      ctx.lineWidth = 0.85;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      // Subtle base band
+      ctx.fillStyle = '#F3DFA6';
+      ctx.fillRect(cx - w * 0.86, y + h * 0.36, w * 1.72, Math.max(1.8, h * 0.24));
       ctx.restore();
     }
 
@@ -1286,7 +1550,7 @@
 
       handleActionEffects(res);
       updateHUD();
-      renderUpgrades();
+      renderAllTabs();
       saveNow();
     }
 
@@ -1328,17 +1592,37 @@
         spawnPopup(anchorCenter.x, anchorCenter.y - 10, `+${fmt(res.flowGained)}`, color, res.chainLength >= 6 ? 1.15 : 1.0);
       }
 
+      let crownChimed = false;
+      if (res.crownOverflow) {
+        spawnRipple(anchorCenter.x, anchorCenter.y, '#D4A359', cellSize * 1.45, 0.85, 2.8);
+        spawnBurstParticles(anchorCenter.x, anchorCenter.y, '#D4A359', 16);
+        spawnPopup(anchorCenter.x, anchorCenter.y - cellSize * 0.58, 'Crown!', '#B3822D', 1.12);
+        audio.chord(523.25, 0.14, 0.05);
+        crownChimed = true;
+      }
+
       // Elevation pop + glow
       for (const el of res.elevatedTiles) {
         const ec = cellCenter(el.r, el.c);
         const vis = tileVisuals.get(el.id);
         if (vis) {
-          vis.sx = 1.28;
-          vis.sy = 1.28;
+          vis.sx = el.crown ? 1.34 : 1.28;
+          vis.sy = el.crown ? 1.34 : 1.28;
           vis.tierFlash = 1.0;
         }
-        spawnBurstParticles(ec.x, ec.y, '#D4A359', res.isLoop ? 12 : 8);
-        spawnPopup(ec.x, ec.y - cellSize * 0.42, `T${el.newTier}`, '#2A2927', 0.92);
+        spawnBurstParticles(ec.x, ec.y, '#D4A359', el.crown ? 16 : (res.isLoop ? 12 : 8));
+        if (el.crown) {
+          spawnRipple(ec.x, ec.y, '#D4A359', cellSize * 1.25, 0.78, 2.6);
+          if (!res.crownOverflow) {
+            spawnPopup(ec.x, ec.y - cellSize * 0.45, 'Crown!', '#B3822D', 1.08);
+          }
+          if (!crownChimed) {
+            audio.chord(523.25, 0.14, 0.05);
+            crownChimed = true;
+          }
+        } else {
+          spawnPopup(ec.x, ec.y - cellSize * 0.42, `T${el.newTier}`, '#2A2927', 0.92);
+        }
       }
 
       // Spring drop setup for shifted & spawned tiles
@@ -1351,6 +1635,7 @@
         vis.y = d.fromRow;
         vis.vy = d.isNew ? 1.5 : 0.8;
         vis.scale = d.isNew ? 0.72 : 1.0;
+        vis.drifting = false;
       }
       engine.forEachCell((tile) => liveIds.add(tile.id));
       for (const id of tileVisuals.keys()) {
@@ -1364,7 +1649,7 @@
       }
     }
 
-    // ---- HUD & Upgrade Dock ----
+    // ---- HUD & 3-Tab Upgrade Dock ----
     const mFlow = document.getElementById('m-flow');
     const mRate = document.getElementById('m-rate');
     const mRes = document.getElementById('m-res');
@@ -1372,14 +1657,80 @@
     const mPrisms = document.getElementById('m-prisms');
     const mMeta = document.getElementById('m-meta');
 
+    const shapeUpgradesEl = document.getElementById('shape-upgrades');
+    const prestigeUpgradesEl = document.getElementById('prestige-upgrades');
+    const cycleDotEl = document.getElementById('cycle-dot');
+    const cycleTitleEl = document.getElementById('cycle-title');
+    const cycleShardsEl = document.getElementById('cycle-shards');
+    const cycleMetaEl = document.getElementById('cycle-meta');
+    const cycleFillEl = document.getElementById('cycle-fill');
+    const btnPrestige = document.getElementById('btn-prestige');
+
+    let activeTab = 'board';
+    let shapeBulkMode = 1;
+    let prestigeConfirmTimer = null;
+    let prestigeConfirming = false;
+
+    function resetPrestigeConfirm() {
+      prestigeConfirming = false;
+      if (prestigeConfirmTimer) {
+        clearTimeout(prestigeConfirmTimer);
+        prestigeConfirmTimer = null;
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      if (tab !== 'cycle') resetPrestigeConfirm();
+      for (const btn of document.querySelectorAll('.dock-tab')) {
+        const isOn = btn.dataset.tab === tab;
+        btn.classList.toggle('active', isOn);
+        btn.setAttribute('aria-selected', isOn ? 'true' : 'false');
+      }
+      document.getElementById('panel-board').hidden = tab !== 'board';
+      document.getElementById('panel-shapes').hidden = tab !== 'shapes';
+      document.getElementById('panel-cycle').hidden = tab !== 'cycle';
+      renderAllTabs();
+    }
+
+    for (const btn of document.querySelectorAll('.dock-tab')) {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        switchTab(btn.dataset.tab);
+      });
+    }
+
+    for (const btn of document.querySelectorAll('.bulk-btn')) {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        shapeBulkMode = btn.dataset.bulk === 'max' ? 'max' : Number(btn.dataset.bulk) || 1;
+        for (const b of document.querySelectorAll('.bulk-btn')) {
+          b.classList.toggle('active', b === btn);
+        }
+        renderShapeDock();
+      });
+    }
+
     function updateHUD() {
       const m = engine.getMetrics();
+      const crowns = engine.getCrownCount();
+      const pct = Math.round(engine.getCohesionRatio() * 100);
       mFlow.textContent = fmt(m.flow);
       mRate.textContent = fmt(m.flowPerHour);
       mRes.textContent = `${m.resonanceMult.toFixed(2)}\u00d7`;
       mRipe.textContent = `${Math.round(m.ripeRatio * 100)}%`;
       mPrisms.textContent = `${engine.getPrismCount()}`;
-      mMeta.textContent = `${engine.totalCells} hexes · Peak T${engine.maxTierSeen} · ${engine.loopsClosed} loop${engine.loopsClosed === 1 ? '' : 's'}`;
+      const parts = [
+        `${engine.totalCells} hexes`,
+        `${pct}% clustered`,
+        `Peak T${engine.maxTierSeen}`,
+      ];
+      if (crowns > 0) parts.push(`${crowns} Crown${crowns === 1 ? '' : 's'}`);
+      parts.push(`Cycle ${engine.cycleCount}`);
+      mMeta.textContent = parts.join(' · ');
+
+      const claimable = engine.getClaimableShards();
+      cycleDotEl.classList.toggle('visible', claimable >= 1);
     }
 
     const upgradeRefs = new Map();
@@ -1429,7 +1780,7 @@
             spawnRipple(viewSize / 2, viewSize / 2, accent, viewSize * 0.45, 0.55, 2.0);
           }
           updateHUD();
-          renderUpgrades();
+          renderAllTabs();
           saveNow();
         });
         upgradesEl.appendChild(btn);
@@ -1460,7 +1811,221 @@
       }
     }
 
-    let lastUpgradeSig = '';
+    const shapeRefs = new Map();
+    function initShapeDock() {
+      shapeUpgradesEl.innerHTML = '';
+      shapeRefs.clear();
+      for (const sh of engine.getShapeLevels()) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'up-card';
+        btn.dataset.shape = String(sh.shape);
+        const accent = SHAPE_COLORS[sh.shape] || '#6B9080';
+        btn.innerHTML = `
+          <div class="up-top">
+            <span class="up-title-wrap">
+              <span class="up-dot" style="background:${accent}"></span>
+              <span class="up-name">${sh.name}</span>
+            </span>
+            <span class="up-lvl" data-role="lvl"></span>
+          </div>
+          <div class="up-effect" data-role="effect"></div>
+          <div class="up-bottom">
+            <div class="up-track"><div class="up-fill" data-role="fill" style="background:${accent}"></div></div>
+            <span class="up-cost" data-role="cost"></span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          const res = engine.buyShapeLevel(sh.shape, shapeBulkMode);
+          if (!res.ok) return;
+          if (res.hitMilestone) {
+            audio.chord(392.00, 0.16, 0);
+            spawnRipple(viewSize / 2, viewSize / 2, accent, viewSize * 0.56, 0.72, 2.8);
+            showReturnPill(`${sh.name} reached Lv ${res.newLevel} · ×2 Flow!`, 2800);
+          } else {
+            audio.upgrade();
+            spawnRipple(viewSize / 2, viewSize / 2, accent, viewSize * 0.36, 0.48, 1.8);
+          }
+          updateHUD();
+          renderAllTabs();
+          saveNow();
+        });
+        shapeUpgradesEl.appendChild(btn);
+        shapeRefs.set(sh.shape, {
+          btn,
+          lvl: btn.querySelector('[data-role="lvl"]'),
+          effect: btn.querySelector('[data-role="effect"]'),
+          fill: btn.querySelector('[data-role="fill"]'),
+          cost: btn.querySelector('[data-role="cost"]'),
+        });
+      }
+    }
+
+    function renderShapeDock() {
+      const shapes = engine.getShapeLevels();
+      if (shapeRefs.size !== shapes.length) initShapeDock();
+      for (const sh of shapes) {
+        const ref = shapeRefs.get(sh.shape);
+        if (!ref) continue;
+        let canAfford = sh.canAfford1;
+        let costLabel = fmtInt(sh.cost1);
+        if (shapeBulkMode === 10) {
+          canAfford = sh.canAfford10;
+          costLabel = `+10 · ${fmtInt(sh.cost10)}`;
+        } else if (shapeBulkMode === 'max') {
+          canAfford = sh.canAffordMax;
+          costLabel = sh.maxBuyCount > 0 ? `+${sh.maxBuyCount} · ${fmtInt(sh.maxBuyCost)}` : fmtInt(sh.cost1);
+        }
+        ref.btn.disabled = !canAfford;
+        ref.btn.classList.toggle('affordable', canAfford);
+        ref.lvl.textContent = `Lv ${sh.level}`;
+        ref.effect.textContent = `\u00d7${fmt(sh.mult)} · \u00d72 at Lv ${sh.nextMilestone}`;
+        const span = Math.max(1, sh.nextMilestone - sh.prevMilestone);
+        const pct = Math.max(0, Math.min(100, ((sh.level - sh.prevMilestone) / span) * 100));
+        ref.fill.style.width = `${pct.toFixed(1)}%`;
+        ref.cost.textContent = costLabel;
+      }
+    }
+
+    const prestigeRefs = new Map();
+    function initCycleDock() {
+      prestigeUpgradesEl.innerHTML = '';
+      prestigeRefs.clear();
+      for (const pu of engine.getPrestigeUpgrades()) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'up-card compact';
+        btn.dataset.prestige = pu.id;
+        const accent = PRESTIGE_ACCENTS[pu.id] || '#D4A359';
+        btn.innerHTML = `
+          <div class="up-top">
+            <span class="up-title-wrap">
+              <span class="up-dot" style="background:${accent}"></span>
+              <span class="up-name">${pu.name}</span>
+            </span>
+            <span class="up-lvl" data-role="lvl"></span>
+          </div>
+          <div class="up-effect" data-role="effect"></div>
+          <div class="up-bottom">
+            <div class="up-track"><div class="up-fill" data-role="fill" style="background:${accent}"></div></div>
+            <span class="up-cost" data-role="cost"></span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          const res = engine.buyPrestigeUpgrade(pu.id);
+          if (!res.ok) return;
+          audio.chord(329.63, 0.15, 0);
+          spawnRipple(viewSize / 2, viewSize / 2, accent, viewSize * 0.48, 0.62, 2.2);
+          updateHUD();
+          renderAllTabs();
+          saveNow();
+        });
+        prestigeUpgradesEl.appendChild(btn);
+        prestigeRefs.set(pu.id, {
+          btn,
+          lvl: btn.querySelector('[data-role="lvl"]'),
+          effect: btn.querySelector('[data-role="effect"]'),
+          fill: btn.querySelector('[data-role="fill"]'),
+          cost: btn.querySelector('[data-role="cost"]'),
+        });
+      }
+    }
+
+    btnPrestige.addEventListener('click', () => {
+      audio.unlock();
+      const info = engine.getPrestigeInfo();
+      if (info.claimable < 1) return;
+      if (!prestigeConfirming) {
+        prestigeConfirming = true;
+        btnPrestige.classList.add('confirming');
+        btnPrestige.textContent = 'Confirm New Cycle?';
+        if (prestigeConfirmTimer) clearTimeout(prestigeConfirmTimer);
+        prestigeConfirmTimer = setTimeout(() => {
+          resetPrestigeConfirm();
+          renderCycleDock();
+        }, 4000);
+        return;
+      }
+      resetPrestigeConfirm();
+      const res = engine.performPrestige();
+      if (!res.ok) return;
+      chain = [];
+      loopClosed = false;
+      loopStartIndex = -1;
+      dragging = false;
+      tileVisuals.clear();
+      particles.length = 0;
+      ripples.length = 0;
+      popups.length = 0;
+      shockwaves = [];
+      layoutCanvas();
+      syncVisualsImmediate();
+      boardFlash = { color: '#D4A359', alpha: 0.28 };
+      shockwaves.push({
+        x: viewSize / 2,
+        y: viewSize / 2,
+        color: '#D4A359',
+        radius: 18,
+        maxRadius: viewSize * 1.15,
+        age: 0,
+        duration: 0.95,
+      });
+      audio.loopWave();
+      hintLoop = engine.findLoopOpportunity();
+      updateHUD();
+      renderAllTabs();
+      saveNow();
+      showReturnPill(
+        `Cycle ${res.cycleCount} · +${fmtInt(res.shardsGained)} Shard${res.shardsGained === 1 ? '' : 's'} banked`,
+        4200
+      );
+    });
+
+    function renderCycleDock() {
+      const info = engine.getPrestigeInfo();
+      cycleTitleEl.textContent = `Cycle ${info.cycleCount}`;
+      cycleShardsEl.textContent = `${fmtInt(info.shards)} Shard${info.shards === 1 ? '' : 's'}`;
+      if (info.claimable >= 1) {
+        cycleMetaEl.textContent = `\u00d7${fmt(info.currentMult)} now \u2192 \u00d7${fmt(info.nextMult)} after (+${fmtInt(info.peakCrowns)} peak Crown${info.peakCrowns === 1 ? '' : 's'})`;
+        cycleFillEl.style.width = '100%';
+        btnPrestige.disabled = false;
+        btnPrestige.classList.add('ready');
+        btnPrestige.classList.toggle('confirming', prestigeConfirming);
+        btnPrestige.textContent = prestigeConfirming
+          ? 'Confirm New Cycle?'
+          : `New Cycle (+${fmtInt(info.claimable)} Shard${info.claimable === 1 ? '' : 's'})`;
+      } else {
+        const pct = Math.max(0, Math.min(100, (info.runEarned / Math.max(1, info.nextShardAt)) * 100));
+        cycleMetaEl.textContent = `Global \u00d7${fmt(info.currentMult)} · ${fmt(info.runEarned)} / ${fmt(info.nextShardAt)} Cycle Flow`;
+        cycleFillEl.style.width = `${pct.toFixed(1)}%`;
+        btnPrestige.disabled = true;
+        btnPrestige.classList.remove('ready', 'confirming');
+        btnPrestige.textContent = `Next Shard at ${fmt(info.nextShardAt)}`;
+      }
+
+      const pUps = engine.getPrestigeUpgrades();
+      if (prestigeRefs.size !== pUps.length) initCycleDock();
+      for (const pu of pUps) {
+        const ref = prestigeRefs.get(pu.id);
+        if (!ref) continue;
+        const maxed = pu.level >= pu.maxLevel;
+        ref.btn.disabled = maxed || !pu.affordable;
+        ref.btn.classList.toggle('affordable', pu.affordable);
+        ref.lvl.textContent = maxed ? 'Max' : `L${pu.level}/${pu.maxLevel}`;
+        ref.effect.textContent = pu.effectText;
+        const pct = maxed ? 100 : Math.max(0, Math.min(100, (engine.shards / Math.max(1, pu.cost)) * 100));
+        ref.fill.style.width = `${pct.toFixed(1)}%`;
+        ref.cost.textContent = maxed ? 'Maxed' : `${fmtInt(pu.cost)} Shard${pu.cost === 1 ? '' : 's'}`;
+      }
+    }
+
+    function renderAllTabs() {
+      renderUpgrades();
+      renderShapeDock();
+      renderCycleDock();
+    }
 
     // ---- Audio Toggle ----
     const btnMute = document.getElementById('btn-mute');
@@ -1478,6 +2043,7 @@
     function triggerTimeWarp(seconds) {
       audio.unlock();
       const off = engine.simulateOffline(seconds);
+      applyDriftedVisuals(off.driftedTiles);
       if (off.condensedTiles && off.condensedTiles.length > 0) {
         for (const ct of off.condensedTiles) {
           const vis = tileVisuals.get(ct.id);
@@ -1491,9 +2057,8 @@
         audio.tone(329.63, { type: 'sine', gain: 0.11, decay: 0.45 });
       }
       hintLoop = engine.loopsClosed === 0 ? engine.findLoopOpportunity() : null;
-      lastUpgradeSig = '';
       updateHUD();
-      renderUpgrades();
+      renderAllTabs();
       saveNow();
       showReturnPill(formatReturnSummary(off), 4200);
       return off;
@@ -1505,6 +2070,7 @@
 
     document.getElementById('btn-reset').addEventListener('click', () => {
       audio.unlock();
+      resetPrestigeConfirm();
       chain = [];
       loopClosed = false;
       loopStartIndex = -1;
@@ -1518,10 +2084,9 @@
       layoutCanvas();
       syncVisualsImmediate();
       hintLoop = engine.findLoopOpportunity();
-      hintEl.textContent = 'Drag across matching hexes · close a 3+ loop for a full-board wave · drag through Prisms as wildcards';
-      lastUpgradeSig = '';
+      hintEl.textContent = 'Drag matching hexes · close 3+ loop for a wave · idle gravity drifts shapes together';
       updateHUD();
-      renderUpgrades();
+      renderAllTabs();
       saveNow();
       showReturnPill('Fresh board ready', 2400);
     });
@@ -1536,8 +2101,11 @@
       lastFrame = now;
       globalTime += dt;
 
-      // Real-time idle tick
-      const tRes = engine.tick(dt);
+      // Real-time idle tick (pause gravity swaps while player is actively dragging)
+      const tRes = engine.tick(dt, !dragging);
+      if (tRes.driftedTiles && tRes.driftedTiles.length > 0) {
+        applyDriftedVisuals(tRes.driftedTiles);
+      }
       if (tRes.pulsed) {
         engine.forEachCell((tile, r, c) => {
           if ((r + c + Math.floor(globalTime)) % 3 === 0 || tile.tier >= 3 || tile.prism) {
@@ -1714,22 +2282,33 @@
       engine.forEachCell((tile, r, c) => {
           const vis = getOrCreateVisual(tile, r, c, r);
 
-          // Spring gravity drop
-          if (vis.y < r - 0.002) {
-            vis.vy += 32 * dt; // silky gravity
-            vis.y += vis.vy * dt;
-            if (vis.y >= r) {
+          // Smooth glide for idle gravity drift, or spring gravity drop on clear/refill
+          if (vis.drifting) {
+            const ease = Math.min(1, dt * 6.5);
+            vis.x += (c - vis.x) * ease;
+            vis.y += (r - vis.y) * ease;
+            vis.vy = 0;
+            if (Math.hypot(c - vis.x, r - vis.y) < 0.015) {
+              vis.x = c;
               vis.y = r;
-              const impact = Math.min(1, vis.vy / 14);
-              vis.vy = 0;
-              vis.sx = 1 + impact * 0.14;
-              vis.sy = 1 - impact * 0.13;
+              vis.drifting = false;
             }
           } else {
-            vis.y += (r - vis.y) * Math.min(1, dt * 16);
+            if (vis.y < r - 0.002) {
+              vis.vy += 32 * dt; // silky gravity
+              vis.y += vis.vy * dt;
+              if (vis.y >= r) {
+                vis.y = r;
+                const impact = Math.min(1, vis.vy / 14);
+                vis.vy = 0;
+                vis.sx = 1 + impact * 0.14;
+                vis.sy = 1 - impact * 0.13;
+              }
+            } else {
+              vis.y += (r - vis.y) * Math.min(1, dt * 16);
+            }
+            vis.x += (c - vis.x) * Math.min(1, dt * 16);
           }
-
-          vis.x += (c - vis.x) * Math.min(1, dt * 16);
           vis.sx += (1 - vis.sx) * Math.min(1, dt * 14);
           vis.sy += (1 - vis.sy) * Math.min(1, dt * 14);
           vis.scale += (1 - vis.scale) * Math.min(1, dt * 10);
@@ -1818,12 +2397,22 @@
 
             // Subtle warm cream inner sheen
             traceTilePath(ctx, tile.shape, 0, 0, baseRad * 0.88);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = tile.tier >= MAX_TILE_TIER ? 'rgba(243, 223, 166, 0.78)' : 'rgba(255, 255, 255, 0.22)';
+            ctx.lineWidth = tile.tier >= MAX_TILE_TIER ? 1.5 : 1;
             ctx.stroke();
 
-            // Persistent Tier nested geometric rings (T2+)
-            if (tile.tier >= 2) {
+            if (tile.tier >= MAX_TILE_TIER) {
+              // T10 Crown apex: soft pulsing golden halo + crisp geometric Crown (no numeral)
+              const pulse = 0.65 + 0.35 * Math.sin(globalTime * 3.0 + tile.pulsePhase);
+              ctx.save();
+              traceTilePath(ctx, tile.shape, 0, 0, baseRad * (1.06 + pulse * 0.08));
+              ctx.strokeStyle = '#D4A359';
+              ctx.lineWidth = 2.0;
+              ctx.globalAlpha = (isDimmed ? 0.25 : 0.72) * pulse;
+              ctx.stroke();
+              ctx.restore();
+            } else if (tile.tier >= 2) {
+              // Persistent Tier nested geometric rings (T2..T9)
               const nested = Math.min(3, tile.tier - 1);
               for (let ni = 0; ni < nested; ni++) {
                 traceTilePath(ctx, tile.shape, 0, 0, baseRad * (0.73 - ni * 0.16));
@@ -1842,11 +2431,15 @@
               ctx.stroke();
             }
 
-            // Crisp centered tier numeral for T2+
-            if (tile.tier >= 2) {
+            // T1: clean matte shape (no number); T2..T9: centered numeral; T10: Crown icon
+            if (tile.tier >= MAX_TILE_TIER) {
+              ctx.globalAlpha = isDimmed ? 0.55 : 0.98;
+              const crownY = tile.shape === 3 ? baseRad * 0.16 : 0;
+              drawCrown(ctx, 0, crownY, baseRad * 0.78);
+            } else if (tile.tier >= 2) {
               ctx.globalAlpha = isDimmed ? 0.55 : 0.96;
               ctx.fillStyle = '#FAF9F6';
-              const fontSize = Math.max(9.5, Math.round(cellSize * (tile.tier >= 10 ? 0.18 : 0.20)));
+              const fontSize = Math.max(9.5, Math.round(cellSize * 0.20));
               ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
@@ -1931,7 +2524,7 @@
       if (hudTimer >= 0.12) {
         hudTimer = 0;
         updateHUD();
-        renderUpgrades();
+        renderAllTabs();
       }
       saveTimer += dt;
       if (saveTimer >= 4.0) {
@@ -1953,6 +2546,26 @@
     window.__PROTO__ = {
       engine,
       getMetrics: () => engine.getMetrics(),
+      getPrestigeInfo: () => engine.getPrestigeInfo(),
+      getCohesionRatio: () => engine.getCohesionRatio(),
+      buyShapeLevel: (shape, mode = 1) => {
+        const res = engine.buyShapeLevel(shape, mode);
+        updateHUD();
+        renderAllTabs();
+        saveNow();
+        return res;
+      },
+      performPrestige: () => {
+        const res = engine.performPrestige();
+        if (res.ok) {
+          layoutCanvas();
+          syncVisualsImmediate();
+          updateHUD();
+          renderAllTabs();
+          saveNow();
+        }
+        return res;
+      },
       simulateOffline: (seconds) => triggerTimeWarp(Number(seconds) || 0),
       getGridSize: () => engine.gridSize,
       findValidChain: (min = 2, max = 7) => engine.findValidChain(min, max),
@@ -1971,9 +2584,12 @@
     // ---- Boot ----
     layoutCanvas();
     syncVisualsImmediate();
+    if (pendingReturnInfo && pendingReturnInfo.driftedTiles) {
+      applyDriftedVisuals(pendingReturnInfo.driftedTiles);
+    }
     hintLoop = engine.loopsClosed === 0 ? engine.findLoopOpportunity() : null;
     updateHUD();
-    renderUpgrades();
+    renderAllTabs();
     if (pendingReturnInfo) {
       showReturnPill(formatReturnSummary(pendingReturnInfo), 5000);
     }
